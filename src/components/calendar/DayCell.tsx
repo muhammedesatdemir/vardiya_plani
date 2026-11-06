@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   noteIndicator: {
     position: 'absolute',
     top: 4,
-    left: 4,
+    start: 4,
   },
   noteDot: {
     backgroundColor: '#8B5CF6',
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   lockIndicator: {
     position: 'absolute',
     top: 4,
-    right: 4,
+    end: 4,
     width: 8,
     height: 10,
     alignItems: 'center',

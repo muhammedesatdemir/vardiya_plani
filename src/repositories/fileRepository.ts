@@ -29,7 +29,8 @@ import {
   LEGACY_OFF_COLOR,
 } from '../constants/shifts';
 import { getDaysInRange, getDaysInMonthRange } from '../utils/date';
-import { detectDeviceLanguage } from '../i18n';
+import { detectDeviceLanguage, resolvePersistedLanguage } from '../i18n';
+import { resolveHolidayCountry } from '../constants/holidays';
 
 // ============================================
 // CONSTANTS
@@ -99,7 +100,13 @@ export class FileRepository implements IScheduleRepository {
           this.plannedDays = data.plannedDays;
         }
         if (data.settings && typeof data.settings === 'object') {
-          this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+          const persistedSettings = data.settings as Partial<AppSettings>;
+          this.settings = {
+            ...DEFAULT_SETTINGS,
+            ...persistedSettings,
+            language: resolvePersistedLanguage(persistedSettings.language),
+            holidayCountry: resolveHolidayCountry(persistedSettings.holidayCountry),
+          };
         }
       }
     } catch (error) {
@@ -305,7 +312,13 @@ export class FileRepository implements IScheduleRepository {
   }
 
   setSettings(partial: Partial<AppSettings>): void {
-    this.settings = { ...this.settings, ...partial };
+    this.settings = {
+      ...this.settings,
+      ...partial,
+      ...(partial.holidayCountry !== undefined
+        ? { holidayCountry: resolveHolidayCountry(partial.holidayCountry) }
+        : {}),
+    };
     this.save();
   }
 
@@ -325,10 +338,11 @@ export class FileRepository implements IScheduleRepository {
   }
 
   clearAllData(): void {
+    const language = this.settings.language;
     this.shiftTypes = [];
     this.templates = [];
     this.plannedDays = {};
-    this.settings = { ...DEFAULT_SETTINGS };
+    this.settings = { ...DEFAULT_SETTINGS, language };
     this.save();
   }
 

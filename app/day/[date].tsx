@@ -41,6 +41,7 @@ export default function DayEditScreen() {
   const scrollRef = useRef<ScrollView>(null);
 
   const plannedDays = useScheduleStore((state) => state.plannedDays);
+  const holidayCountry = useScheduleStore((state) => state.settings.holidayCountry);
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
   const setPlannedDay = useScheduleStore((state) => state.setPlannedDay);
   const deleteDay = useScheduleStore((state) => state.deleteDay);
@@ -86,7 +87,7 @@ export default function DayEditScreen() {
   const dateObj = date ? parseISODate(date) : new Date();
   const formattedDate = date ? formatDateTR(dateObj) : '';
   const dayName = formatWeekdayTR(dateObj);
-  const holidayName = date ? getHolidayDisplayName(date) : null;
+  const holidayName = date ? getHolidayDisplayName(date, holidayCountry) : null;
 
   // Get existing shift type for summary
   const existingShiftType = existingDay

@@ -207,11 +207,13 @@ describe('Repository Contract', () => {
   // --- Settings ---
 
   test('settings round-trip: set → get', () => {
-    repo.setSettings({ theme: 'dark', weekStartsOnMonday: false });
+    repo.setSettings({ theme: 'dark', weekStartsOnMonday: false, language: 'ar' });
 
     const settings = repo.getSettings();
     expect(settings.theme).toBe('dark');
     expect(settings.weekStartsOnMonday).toBe(false);
+    expect(settings.language).toBe('ar');
+    expect(settings.holidayCountry).toBe('TR');
     expect(settings.showOffVariants).toBe(false);
   });
 
@@ -222,6 +224,14 @@ describe('Repository Contract', () => {
     const settings = repo.getSettings();
     expect(settings.theme).toBe('dark');
     expect(settings.showOffVariants).toBe(true);
+  });
+
+  test('settings writes normalize unsupported holiday countries', () => {
+    repo.setSettings({ holidayCountry: 'US' });
+    expect(repo.getSettings().holidayCountry).toBe('US');
+
+    repo.setSettings({ holidayCountry: 'GB' as never });
+    expect(repo.getSettings().holidayCountry).toBe('TR');
   });
 
   // --- Data Management ---
@@ -242,7 +252,7 @@ describe('Repository Contract', () => {
 
   test('clearAllData + initializeDefaults restores defaults', () => {
     repo.setPlannedDay(makePlannedDay());
-    repo.setSettings({ theme: 'dark' });
+    repo.setSettings({ theme: 'dark', language: 'de' });
 
     repo.clearAllData();
     repo.initializeDefaults();
@@ -250,6 +260,8 @@ describe('Repository Contract', () => {
     expect(Object.keys(repo.getAllPlannedDays())).toHaveLength(0);
     expect(repo.getTemplates().length).toBe(DEFAULT_TEMPLATES.length);
     expect(repo.getShiftTypes().length).toBe(DEFAULT_SHIFT_TYPES.length);
+    expect(repo.getSettings().language).toBe('de');
+    expect(repo.getSettings().holidayCountry).toBe('TR');
   });
 });
 

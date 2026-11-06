@@ -7,6 +7,7 @@
 
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { useTheme } from '../../context';
+import i18n, { isRTLLanguage } from '../../i18n';
 import { getMonthNameTR } from '../../utils/turkish';
 
 interface CalendarHeaderProps {
@@ -25,6 +26,7 @@ export function CalendarHeader({
   onToday,
 }: CalendarHeaderProps) {
   const { colors } = useTheme();
+  const isRTL = isRTLLanguage(i18n.language);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -37,7 +39,12 @@ export function CalendarHeader({
         onPress={onPrevious}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       >
-        <View style={[styles.arrowLeft, { borderColor: colors.primary || '#3B82F6' }]} />
+        <View
+          style={[
+            isRTL ? styles.arrowRight : styles.arrowLeft,
+            { borderColor: colors.primary || '#3B82F6' },
+          ]}
+        />
       </Pressable>
 
       {/* Month + Year Title */}
@@ -67,7 +74,12 @@ export function CalendarHeader({
         onPress={onNext}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
       >
-        <View style={[styles.arrowRight, { borderColor: colors.primary || '#3B82F6' }]} />
+        <View
+          style={[
+            isRTL ? styles.arrowLeft : styles.arrowRight,
+            { borderColor: colors.primary || '#3B82F6' },
+          ]}
+        />
       </Pressable>
     </View>
   );

@@ -12,6 +12,7 @@ import { useScheduleStore } from '../../stores';
 import { useTheme } from '../../context';
 import { PressableScale } from '../ui';
 import { getMonthNameTR } from '../../utils/turkish';
+import i18n, { isRTLLanguage } from '../../i18n';
 
 /**
  * `2026-05` veya benzer state'ten "Mayıs 2026" string'i üretir.
@@ -24,6 +25,7 @@ export function formatSummaryMonthLabel(year: number, month: number): string {
 
 export function MonthPicker() {
   const { colors } = useTheme();
+  const isRTL = isRTLLanguage(i18n.language);
   const summaryYear = useScheduleStore((state) => state.summaryYear);
   const summaryMonth = useScheduleStore((state) => state.summaryMonth);
   const goToPreviousSummaryMonth = useScheduleStore(
@@ -42,7 +44,7 @@ export function MonthPicker() {
         pressedScale={0.94}
         hitSlop={8}
       >
-        <Text style={[styles.arrowText, { color: colors.text }]}>‹</Text>
+        <Text style={[styles.arrowText, { color: colors.text }]}>{isRTL ? '›' : '‹'}</Text>
       </PressableScale>
       <Text style={[styles.label, { color: colors.text }]}>
         {formatSummaryMonthLabel(summaryYear, summaryMonth)}
@@ -54,7 +56,7 @@ export function MonthPicker() {
         pressedScale={0.94}
         hitSlop={8}
       >
-        <Text style={[styles.arrowText, { color: colors.text }]}>›</Text>
+        <Text style={[styles.arrowText, { color: colors.text }]}>{isRTL ? '‹' : '›'}</Text>
       </PressableScale>
     </View>
   );

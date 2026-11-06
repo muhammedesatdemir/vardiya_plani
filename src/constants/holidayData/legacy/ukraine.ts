@@ -1,0 +1,26 @@
+import type { HolidayRecord } from '../../holidayCatalog';
+
+export const UKRAINE_HOLIDAYS_2026_2027: readonly HolidayRecord[] = [
+  { id: 'uaNewYear', date: '2026-01-01', name: "New Year's Day" },
+  { id: 'uaWomensDay', date: '2026-03-08', name: "International Women's Day" },
+  { id: 'uaEaster', date: '2026-04-12', name: 'Easter' },
+  { id: 'uaLabourDay', date: '2026-05-01', name: 'Labour Day' },
+  { id: 'uaVictoryDay', date: '2026-05-08', name: 'Day of Remembrance and Victory over Nazism' },
+  { id: 'uaTrinityDay', date: '2026-05-31', name: 'Trinity Day' },
+  { id: 'uaConstitutionDay', date: '2026-06-28', name: 'Constitution Day' },
+  { id: 'uaStatehoodDay', date: '2026-07-15', name: 'Ukrainian Statehood Day' },
+  { id: 'uaIndependenceDay', date: '2026-08-24', name: 'Independence Day' },
+  { id: 'uaDefendersDay', date: '2026-10-01', name: 'Defenders of Ukraine Day' },
+  { id: 'uaChristmasDay', date: '2026-12-25', name: 'Christmas Day' },
+  { id: 'uaNewYear', date: '2027-01-01', name: "New Year's Day" },
+  { id: 'uaWomensDay', date: '2027-03-08', name: "International Women's Day" },
+  { id: 'uaEaster', date: '2027-05-02', name: 'Easter' },
+  { id: 'uaLabourDay', date: '2027-05-01', name: 'Labour Day' },
+  { id: 'uaVictoryDay', date: '2027-05-08', name: 'Day of Remembrance and Victory over Nazism' },
+  { id: 'uaTrinityDay', date: '2027-06-20', name: 'Trinity Day' },
+  { id: 'uaConstitutionDay', date: '2027-06-28', name: 'Constitution Day' },
+  { id: 'uaStatehoodDay', date: '2027-07-15', name: 'Ukrainian Statehood Day' },
+  { id: 'uaIndependenceDay', date: '2027-08-24', name: 'Independence Day' },
+  { id: 'uaDefendersDay', date: '2027-10-01', name: 'Defenders of Ukraine Day' },
+  { id: 'uaChristmasDay', date: '2027-12-25', name: 'Christmas Day' },
+];

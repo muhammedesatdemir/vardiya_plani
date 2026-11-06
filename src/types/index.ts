@@ -70,6 +70,8 @@ export interface AppSettings {
   language:
     | 'tr' | 'en' | 'pt' | 'es' | 'id' | 'hi' | 'ar'
     | 'ru' | 'vi' | 'fil' | 'ja' | 'ko' | 'de' | 'fr' | 'th' | 'pl' | 'it' | 'ms' | 'fa' | 'uk';
+  // Holiday calendar country. Independent from the UI language.
+  holidayCountry: 'TR' | 'US' | 'GB-EW' | 'FR' | 'IT' | 'PT' | 'DE' | 'ES' | 'JP' | 'IN-CENTRAL' | 'KR' | 'PL' | 'SA' | 'RU' | 'VN' | 'MY' | 'UA' | 'IE' | 'CA' | 'AU-CORE' | 'NZ' | 'BR' | 'AO' | 'MZ' | 'MX' | 'AR' | 'CO' | 'CL' | 'PE' | 'BE' | 'CH' | 'AT' | 'SM' | 'ID' | 'SG' | 'PH' | 'TH' | 'IR' | 'AF' | 'AE' | 'EG' | 'MA' | 'JO' | 'QA' | 'OM' | 'KW' | 'BH' | 'TN' | 'KZ' | 'BY';
 }
 
 // ============================================

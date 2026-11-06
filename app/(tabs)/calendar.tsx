@@ -27,6 +27,7 @@ export default function CalendarScreen() {
   const viewMonth = useScheduleStore((state) => state.viewMonth);
   const plannedDays = useScheduleStore((state) => state.plannedDays);
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
+  const holidayCountry = useScheduleStore((state) => state.settings.holidayCountry);
   const selectedDate = useScheduleStore((state) => state.selectedDate);
   const goToPreviousMonth = useScheduleStore((state) => state.goToPreviousMonth);
   const goToNextMonth = useScheduleStore((state) => state.goToNextMonth);
@@ -65,7 +66,7 @@ export default function CalendarScreen() {
         plannedDay,
         shiftType,
         isToday: dateStr === today,
-        isHoliday: isHoliday(dateStr),
+        isHoliday: isHoliday(dateStr, holidayCountry),
       });
     }
 
@@ -75,7 +76,7 @@ export default function CalendarScreen() {
     }
 
     return cells;
-  }, [viewYear, viewMonth, plannedDays, shiftTypes, today]);
+  }, [viewYear, viewMonth, plannedDays, shiftTypes, holidayCountry, today]);
 
   const handleDayPress = (dateStr: string) => {
     router.push(`/day/${dateStr}`);

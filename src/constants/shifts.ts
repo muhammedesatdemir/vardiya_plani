@@ -143,6 +143,7 @@ export const DEFAULT_SETTINGS = {
   showOffVariants: false,
   onboardingDone: false,
   language: 'tr' as const,
+  holidayCountry: 'TR' as const,
 };
 
 // ============================================

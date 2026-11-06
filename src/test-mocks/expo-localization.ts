@@ -7,6 +7,12 @@
  * it has no effect on the actual app build, which still uses the real
  * expo-localization package.
  */
+let locales = [{ languageCode: 'tr', languageTag: 'tr-TR' }];
+
 export function getLocales() {
-  return [{ languageCode: 'tr', languageTag: 'tr-TR' }];
+  return locales;
+}
+
+export function __setLocales(nextLocales: typeof locales) {
+  locales = nextLocales;
 }

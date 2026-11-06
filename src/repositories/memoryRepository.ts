@@ -17,6 +17,7 @@ import {
   DEFAULT_TEMPLATES,
   DEFAULT_SETTINGS,
 } from '../constants/shifts';
+import { resolveHolidayCountry } from '../constants/holidays';
 import { getDaysInRange, getDaysInMonthRange } from '../utils/date';
 
 const CURRENT_VERSION = 1;
@@ -155,7 +156,13 @@ export class MemoryRepository implements IScheduleRepository {
   }
 
   setSettings(partial: Partial<AppSettings>): void {
-    this.settings = { ...this.settings, ...partial };
+    this.settings = {
+      ...this.settings,
+      ...partial,
+      ...(partial.holidayCountry !== undefined
+        ? { holidayCountry: resolveHolidayCountry(partial.holidayCountry) }
+        : {}),
+    };
   }
 
   // ============================================
@@ -174,10 +181,11 @@ export class MemoryRepository implements IScheduleRepository {
   }
 
   clearAllData(): void {
+    const language = this.settings.language;
     this.shiftTypes = [];
     this.templates = [];
     this.plannedDays = {};
-    this.settings = { ...DEFAULT_SETTINGS };
+    this.settings = { ...DEFAULT_SETTINGS, language };
   }
 
   initializeDefaults(): void {

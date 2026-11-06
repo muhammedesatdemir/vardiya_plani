@@ -23,6 +23,7 @@ import {
 } from '../services/schedulingEngine';
 import { getTodayISO, getCurrentYearMonth, getPreviousMonthLastDay } from '../utils/date';
 import { mark as startupMark } from '../utils/startupTimer';
+import { resolveHolidayCountry } from '../constants/holidays';
 
 // ============================================
 // STATE TYPES
@@ -428,8 +429,12 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     const repo = getRepository();
     repo.setSettings(partial);
 
+    const normalizedPartial = partial.holidayCountry === undefined
+      ? partial
+      : { ...partial, holidayCountry: resolveHolidayCountry(partial.holidayCountry) };
+
     set((state) => ({
-      settings: { ...state.settings, ...partial },
+      settings: { ...state.settings, ...normalizedPartial },
     }));
   },
 

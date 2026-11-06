@@ -1,0 +1,28 @@
+import type { HolidayRecord } from '../../holidayCatalog';
+
+export const ITALY_HOLIDAYS_2026_2027: readonly HolidayRecord[] = [
+  { id: 'itNewYear', date: '2026-01-01', name: "New Year's Day" },
+  { id: 'itEpiphany', date: '2026-01-06', name: 'Epiphany' },
+  { id: 'itEasterSunday', date: '2026-04-05', name: 'Easter Sunday' },
+  { id: 'itEasterMonday', date: '2026-04-06', name: 'Easter Monday' },
+  { id: 'itLiberationDay', date: '2026-04-25', name: 'Liberation Day' },
+  { id: 'itLabourDay', date: '2026-05-01', name: 'Labour Day' },
+  { id: 'itRepublicDay', date: '2026-06-02', name: 'Republic Day' },
+  { id: 'itAssumption', date: '2026-08-15', name: 'Assumption Day' },
+  { id: 'itAllSaintsDay', date: '2026-11-01', name: "All Saints' Day" },
+  { id: 'itImmaculateConception', date: '2026-12-08', name: 'Immaculate Conception' },
+  { id: 'itChristmasDay', date: '2026-12-25', name: 'Christmas Day' },
+  { id: 'itSaintStephenDay', date: '2026-12-26', name: "Saint Stephen's Day" },
+  { id: 'itNewYear', date: '2027-01-01', name: "New Year's Day" },
+  { id: 'itEpiphany', date: '2027-01-06', name: 'Epiphany' },
+  { id: 'itEasterSunday', date: '2027-03-28', name: 'Easter Sunday' },
+  { id: 'itEasterMonday', date: '2027-03-29', name: 'Easter Monday' },
+  { id: 'itLiberationDay', date: '2027-04-25', name: 'Liberation Day' },
+  { id: 'itLabourDay', date: '2027-05-01', name: 'Labour Day' },
+  { id: 'itRepublicDay', date: '2027-06-02', name: 'Republic Day' },
+  { id: 'itAssumption', date: '2027-08-15', name: 'Assumption Day' },
+  { id: 'itAllSaintsDay', date: '2027-11-01', name: "All Saints' Day" },
+  { id: 'itImmaculateConception', date: '2027-12-08', name: 'Immaculate Conception' },
+  { id: 'itChristmasDay', date: '2027-12-25', name: 'Christmas Day' },
+  { id: 'itSaintStephenDay', date: '2027-12-26', name: "Saint Stephen's Day" },
+];

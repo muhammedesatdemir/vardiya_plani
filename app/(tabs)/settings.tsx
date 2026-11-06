@@ -26,6 +26,11 @@ import { PressableScale } from '../../src/components/ui';
 import { File as ExpoFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../src/i18n';
+import {
+  HOLIDAY_COUNTRY_LABELS,
+  SUPPORTED_HOLIDAY_COUNTRIES,
+  type HolidayCountryCode,
+} from '../../src/constants/holidays';
 import { getShiftDisplayName } from '../../src/utils/shiftDisplay';
 
 type ModalType = 'export' | 'delete' | null;
@@ -40,6 +45,7 @@ export default function SettingsScreen() {
   const templates = useScheduleStore((state) => state.templates);
   const plannedDays = useScheduleStore((state) => state.plannedDays);
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
+  const holidayCountry = useScheduleStore((state) => state.settings.holidayCountry);
   const updateSettings = useScheduleStore((state) => state.updateSettings);
   const clearAllData = useScheduleStore((state) => state.clearAllData);
 
@@ -292,6 +298,67 @@ export default function SettingsScreen() {
                     ]}
                   >
                     {lang.toUpperCase()}
+                  </Text>
+                </PressableScale>
+              ))}
+            </ScrollView>
+
+            {/* Holiday calendar country is independent from UI language. */}
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <View style={styles.row}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconContainer, { backgroundColor: '#10B98120' }]}>
+                  <Text style={{ fontSize: 16 }}>📅</Text>
+                </View>
+                <View>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>
+                    {t('settings:holidayCountry', { defaultValue: 'Holiday calendar' })}
+                  </Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
+                    {t('settings:holidayCountryDescription', {
+                      defaultValue: 'Official holidays and religious holidays shown in the calendar.',
+                    })}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.languageScroll}
+              contentContainerStyle={[
+                styles.segmentedControl,
+                styles.languageScrollContent,
+                { backgroundColor: colors.surfaceSecondary },
+              ]}
+            >
+              {SUPPORTED_HOLIDAY_COUNTRIES.map((country) => (
+                <PressableScale
+                  key={country}
+                  style={[
+                    styles.segment,
+                    holidayCountry === country && [
+                      styles.segmentActive,
+                      { backgroundColor: colors.surface },
+                    ],
+                  ]}
+                  onPress={() => updateSettings({ holidayCountry: country as HolidayCountryCode })}
+                  borderRadius={8}
+                  pressedScale={0.96}
+                  rippleColor="rgba(16,185,129,0.10)"
+                >
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      { color: holidayCountry === country ? colors.text : colors.textMuted },
+                      holidayCountry === country && styles.segmentTextActive,
+                    ]}
+                  >
+                    {country === 'TR'
+                      ? t('settings:countryTurkey', { defaultValue: HOLIDAY_COUNTRY_LABELS[country] })
+                      : country === 'US'
+                        ? t('settings:countryUsFederal', { defaultValue: HOLIDAY_COUNTRY_LABELS[country] })
+                        : HOLIDAY_COUNTRY_LABELS[country]}
                   </Text>
                 </PressableScale>
               ))}

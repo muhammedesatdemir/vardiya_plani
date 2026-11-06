@@ -263,6 +263,7 @@ export const SUPPORTED_LANGUAGES = [
 ] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 export const FALLBACK_LANGUAGE: SupportedLanguage = 'tr';
+export const INVALID_PERSISTED_LANGUAGE_FALLBACK: SupportedLanguage = 'en';
 
 // Languages that read right-to-left. Only registers the list for future use
 // (e.g. a future RTL layout pass) — it does not trigger any layout change on
@@ -270,6 +271,23 @@ export const FALLBACK_LANGUAGE: SupportedLanguage = 'tr';
 // RTL like 'ar'; registered here at the same depth as 'ar' (array membership
 // only, no I18nManager/layout wiring — that remains a future phase).
 export const RTL_LANGUAGES: readonly SupportedLanguage[] = ['ar', 'fa'];
+
+export function normalizeLanguage(value: unknown): SupportedLanguage | null {
+  if (typeof value !== 'string') return null;
+  const language = value.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return (SUPPORTED_LANGUAGES as readonly string[]).includes(language)
+    ? language as SupportedLanguage
+    : null;
+}
+
+export function resolvePersistedLanguage(value: unknown): SupportedLanguage {
+  return normalizeLanguage(value) ?? INVALID_PERSISTED_LANGUAGE_FALLBACK;
+}
+
+export function isRTLLanguage(value: unknown): boolean {
+  const language = normalizeLanguage(value);
+  return language !== null && RTL_LANGUAGES.includes(language);
+}
 
 export const NAMESPACES = [
   'common',
@@ -555,10 +573,8 @@ const resources = {
 export function detectDeviceLanguage(): SupportedLanguage {
   try {
     const locales = Localization.getLocales();
-    const primary = locales[0]?.languageCode;
-    if (primary && (SUPPORTED_LANGUAGES as readonly string[]).includes(primary)) {
-      return primary as SupportedLanguage;
-    }
+    const primary = locales[0]?.languageCode ?? locales[0]?.languageTag;
+    return normalizeLanguage(primary) ?? FALLBACK_LANGUAGE;
   } catch {
     // Localization API unavailable — safe fallback below.
   }
