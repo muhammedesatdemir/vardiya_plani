@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://muhammedesatdemir.github.io/vardiya_plani/sitemap.xml

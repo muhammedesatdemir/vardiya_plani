@@ -41,3 +41,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# ASO/GEO taslakları ve sürüm planı (public repoda yer almaz)
+aso/
+v1_1.md
