@@ -23,6 +23,7 @@ import { useScheduleStore } from '../../src/stores';
 import { useTheme } from '../../src/context';
 import { PressableScale } from '../../src/components/ui';
 
+import { getTemplateDisplayName } from '../../src/utils/templateDisplay';
 // ============================================
 // CUSTOM ALERT MODAL
 // ============================================
@@ -353,7 +354,7 @@ export default function TemplateDetailScreen() {
 
     showAlert(
       'Şablonu Sil',
-      `"${existingTemplate.name}" şablonunu silmek istediğinize emin misiniz?`,
+      `"${getTemplateDisplayName(existingTemplate)}" şablonunu silmek istediğinize emin misiniz?`,
       [
         { text: 'Vazgeç', style: 'cancel' },
         {
@@ -401,7 +402,8 @@ export default function TemplateDetailScreen() {
           >
             <TextInput
               style={[styles.nameInput, { color: colors.text }]}
-              value={name}
+              // Hazır şablonlar düzenlenemez; ham iç kod yerine okunur ad gösterilir.
+              value={!isEditable && existingTemplate ? getTemplateDisplayName(existingTemplate) : name}
               onChangeText={setName}
               placeholder="Örn: Sabah-Öğle Döngüsü"
               placeholderTextColor={colors.textMuted}

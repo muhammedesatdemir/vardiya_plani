@@ -20,6 +20,7 @@ import { getMonthNameTR } from '../src/utils/turkish';
 import { getDayCount, formatDateShortTR, parseISODate } from '../src/utils/date';
 import { useTheme } from '../src/context';
 import { isOffCode } from '../src/constants/shifts';
+import { getTemplateDisplayName, sortTemplatesForDisplay } from '../src/utils/templateDisplay';
 
 type RevisionMode = 'single_shift' | 'from_template';
 
@@ -52,6 +53,8 @@ export default function ReviseScreen() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     activeTemplate?.id ?? null
   );
+  // Listede başa gelecek şablon ekran açılışında sabitlenir.
+  const [firstTemplateId] = useState(activeTemplate?.id ?? null);
   const [overrideLocked, setOverrideLocked] = useState(false);
   const [overrideManual, setOverrideManual] = useState(true);
 
@@ -339,7 +342,7 @@ export default function ReviseScreen() {
         <>
           <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>Şablon</Text>
           <View style={[styles.section, dynamicStyles.section]}>
-            {templates.map((template) => (
+            {sortTemplatesForDisplay(templates, firstTemplateId).map((template) => (
               <Pressable
                 key={template.id}
                 style={[
@@ -352,7 +355,7 @@ export default function ReviseScreen() {
               >
                 <View style={styles.templateInfo}>
                   <Text style={[styles.templateName, dynamicStyles.templateName]}>
-                    {template.name}
+                    {getTemplateDisplayName(template)}
                   </Text>
                   <Text style={[styles.templateCycle, dynamicStyles.templateCycle]}>
                     {template.cycleLength} günlük döngü

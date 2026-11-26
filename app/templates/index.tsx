@@ -5,72 +5,14 @@
  * Modernized to match the template selection pattern used in Generate screen.
  */
 
+import { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore, selectActiveTemplate } from '../../src/stores';
 import { useTheme } from '../../src/context';
-import { isOffCode } from '../../src/constants/shifts';
 import { PressableScale } from '../../src/components/ui';
-import type { ShiftType } from '../../src/types';
-
-// Friendly display info for a template (title, subtitle, pattern)
-function getTemplateDisplayInfo(
-  template: { name: string; steps: string[]; cycleLength: number; isDefault?: boolean },
-  shiftTypes: ShiftType[]
-) {
-  const { name, steps, cycleLength } = template;
-
-  const offDays = steps.filter((code) => isOffCode(code)).length;
-  const workDays = cycleLength - offDays;
-
-  // Adım kodundan okunur ad: izin günleri tek "İzin" olarak gruplanır.
-  const getShiftName = (code: string): string => {
-    if (isOffCode(code)) return 'İzin';
-    const shift = shiftTypes.find((s) => s.code === code);
-    return shift?.name || code;
-  };
-
-  const groups: { name: string; count: number }[] = [];
-  let currentShift = '';
-  let currentCount = 0;
-
-  for (const code of steps) {
-    const shiftName = getShiftName(code);
-    if (shiftName === currentShift) {
-      currentCount++;
-    } else {
-      if (currentShift) {
-        groups.push({ name: currentShift, count: currentCount });
-      }
-      currentShift = shiftName;
-      currentCount = 1;
-    }
-  }
-  if (currentShift) {
-    groups.push({ name: currentShift, count: currentCount });
-  }
-
-  const pattern = groups
-    .map((g) => `${g.count} ${g.name.toLocaleLowerCase('tr-TR')}`)
-    .join(' → ');
-
-  const trimmed = name.trim();
-  let friendlyName = trimmed;
-  if (trimmed.startsWith('BYG-') || /^[A-Z]+-[A-Z0-9]+$/.test(trimmed)) {
-    friendlyName = `Standart ${cycleLength} Gün Döngü`;
-  } else if (!template.isDefault && trimmed.length < 2) {
-    // Custom templates may end up with a 1-character name; show a readable
-    // fallback rather than letting the card collapse to a single letter.
-    friendlyName = trimmed.length === 0 ? 'Özel Düzen' : `${trimmed} (Özel Düzen)`;
-  }
-
-  return {
-    title: friendlyName,
-    subtitle: `${cycleLength} günlük döngü • ${workDays} iş, ${offDays} izin`,
-    pattern,
-  };
-}
+import { getTemplateDisplayInfo, sortTemplatesForDisplay } from '../../src/utils/templateDisplay';
 
 export default function TemplatesScreen() {
   const router = useRouter();
@@ -81,6 +23,10 @@ export default function TemplatesScreen() {
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
   const activeTemplate = useScheduleStore(selectActiveTemplate);
   const setActiveTemplate = useScheduleStore((state) => state.setActiveTemplate);
+
+  // Sıralamada başa gelecek şablon ekran açıldığında sabitlenir; karta
+  // dokunup aktif şablonu değiştirmek listeyi zıplatmasın.
+  const [firstTemplateId] = useState(activeTemplate?.id ?? null);
 
   const handleCardPress = (templateId: string) => {
     setActiveTemplate(templateId);
@@ -113,7 +59,7 @@ export default function TemplatesScreen() {
 
         {/* Templates */}
         <View style={styles.list}>
-          {templates.map((template) => {
+          {sortTemplatesForDisplay(templates, firstTemplateId).map((template) => {
             const info = getTemplateDisplayInfo(template, shiftTypes);
             const isActive = template.id === activeTemplate?.id;
             const isSystem = template.isDefault;

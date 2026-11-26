@@ -25,7 +25,7 @@ import { getCurrentYearMonth, getTodayISO } from '../src/utils/date';
 import { useTheme } from '../src/context';
 import { isOffCode } from '../src/constants/shifts';
 import type { StartPoint } from '../src/services/schedulingEngine';
-import type { ShiftType } from '../src/types';
+import { getTemplateDisplayInfo, sortTemplatesForDisplay } from '../src/utils/templateDisplay';
 
 type RangePreset = 'this_month' | 'next_3_months' | 'next_6_months' | 'until_year_end';
 
@@ -37,66 +37,6 @@ interface SuccessModalState {
   visible: boolean;
   generated: number;
   skipped: number;
-}
-
-// Şablon için kullanıcı dostu isim ve açıklama oluştur
-function getTemplateDisplayInfo(
-  template: { name: string; steps: string[]; cycleLength: number; isDefault?: boolean },
-  shiftTypes: ShiftType[]
-) {
-  const { name, steps, cycleLength } = template;
-
-  // İzin günü sayısını hesapla
-  const offDays = steps.filter(code => isOffCode(code)).length;
-  const workDays = cycleLength - offDays;
-
-  // Adım kodundan okunur ad: izin günleri tek "İzin" olarak gruplanır.
-  const getShiftName = (code: string): string => {
-    if (isOffCode(code)) return 'İzin';
-    const shift = shiftTypes.find(s => s.code === code);
-    return shift?.name || code;
-  };
-
-  // Grupla ve say
-  const groups: { name: string; count: number }[] = [];
-  let currentShift = '';
-  let currentCount = 0;
-
-  for (const code of steps) {
-    const shiftName = getShiftName(code);
-    if (shiftName === currentShift) {
-      currentCount++;
-    } else {
-      if (currentShift) {
-        groups.push({ name: currentShift, count: currentCount });
-      }
-      currentShift = shiftName;
-      currentCount = 1;
-    }
-  }
-  if (currentShift) {
-    groups.push({ name: currentShift, count: currentCount });
-  }
-
-  // Açıklama oluştur (örn: "2 izin → 2 sabah → 2 öğle → 2 gece")
-  const description = groups
-    .map(g => `${g.count} ${g.name.toLocaleLowerCase('tr-TR')}`)
-    .join(' → ');
-
-  // Kullanıcı dostu başlık
-  const trimmed = name.trim();
-  let friendlyName = trimmed;
-  if (trimmed.startsWith('BYG-') || /^[A-Z]+-[A-Z0-9]+$/.test(trimmed)) {
-    friendlyName = `Standart ${cycleLength} Gün Döngü`;
-  } else if (!template.isDefault && trimmed.length < 2) {
-    friendlyName = trimmed.length === 0 ? 'Özel Düzen' : `${trimmed} (Özel Düzen)`;
-  }
-
-  return {
-    title: friendlyName,
-    subtitle: `${cycleLength} günlük döngü • ${workDays} iş, ${offDays} izin`,
-    pattern: description,
-  };
 }
 
 // ============================================
@@ -289,6 +229,8 @@ export default function GenerateScreen() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     activeTemplate?.id ?? null
   );
+  // Listede başa gelecek şablon ekran açılışında sabitlenir (seçim değişince liste zıplamasın).
+  const [firstTemplateId] = useState(activeTemplate?.id ?? null);
 
   // When the user creates a custom template from this screen (via the
   // "Kendi Düzenini Oluştur" CTA), navigation pushes templates/new and pops
@@ -474,7 +416,7 @@ export default function GenerateScreen() {
           </Text>
 
           <View style={styles.templateGrid}>
-            {templates.map((template) => {
+            {sortTemplatesForDisplay(templates, firstTemplateId).map((template) => {
               const isSelected = selectedTemplateId === template.id;
               const info = getTemplateDisplayInfo(template, shiftTypes);
 

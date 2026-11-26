@@ -33,6 +33,7 @@ import {
   resolveDayPosition,
 } from '../../src/utils/positions';
 import { getTodayISO } from '../../src/utils/date';
+import { getTemplateDisplayName } from '../../src/utils/templateDisplay';
 
 // Sürüm metni app.json'dan gelir (elle güncellenen sabit metin yerine).
 const APP_VERSION = Constants.expoConfig?.version ?? '';
@@ -252,7 +253,7 @@ export default function SettingsScreen() {
                 <View>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Aktif Şablon</Text>
                   <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
-                    {activeTemplate?.name ?? 'Seçilmedi'}
+                    {activeTemplate ? getTemplateDisplayName(activeTemplate) : 'Seçilmedi'}
                   </Text>
                 </View>
               </View>
@@ -281,7 +282,7 @@ export default function SettingsScreen() {
                 <View>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Vardiya Saatleri</Text>
                   <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
-                    Sabah, öğle ve gece saatlerini özelleştir
+                    Tüm vardiyaların saatlerini özelleştir
                   </Text>
                 </View>
               </View>
