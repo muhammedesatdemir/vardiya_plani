@@ -577,7 +577,8 @@ export default function DayEditScreen() {
         )}
 
         {/* Bottom spacing */}
-        <View style={styles.bottomSpacer} />
+        {/* Alt sistem çubuğu (3 tuşlu gezinmede ~48dp) son butonların üstüne binmesin */}
+        <View style={[styles.bottomSpacer, { height: 20 + insets.bottom }]} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

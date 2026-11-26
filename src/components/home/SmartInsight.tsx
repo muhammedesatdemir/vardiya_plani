@@ -13,6 +13,7 @@
 import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '../../context';
 
+import { MAX_FONT_SCALE } from '../../constants/typography';
 interface SmartInsightProps {
   message: string;
   icon?: string;
@@ -24,13 +25,13 @@ export function SmartInsight({ message, icon = '💡', subMessage }: SmartInsigh
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surfaceSecondary }]}>
-      <Text style={styles.icon}>{icon}</Text>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.icon}>{icon}</Text>
       <View style={styles.textWrap}>
-        <Text style={[styles.message, { color: colors.textSecondary }]}>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.message, { color: colors.textSecondary }]}>
           {message}
         </Text>
         {subMessage && (
-          <Text style={[styles.subMessage, { color: colors.textMuted }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.subMessage, { color: colors.textMuted }]}>
             {subMessage}
           </Text>
         )}

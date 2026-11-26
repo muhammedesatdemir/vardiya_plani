@@ -9,6 +9,7 @@ import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { useTheme } from '../../context';
 import { getMonthNameTR } from '../../utils/turkish';
 
+import { MAX_FONT_SCALE } from '../../constants/typography';
 interface CalendarHeaderProps {
   year: number;
   month: number;
@@ -48,11 +49,11 @@ export function CalendarHeader({
         ]}
         onPress={onToday}
       >
-        <Text style={[styles.monthText, { color: colors.text }]}>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.monthText, { color: colors.text }]}>
           {getMonthNameTR(month)}
         </Text>
         <View style={styles.yearBadge}>
-          <Text style={[styles.yearText, { color: colors.textSecondary }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.yearText, { color: colors.textSecondary }]}>
             {year}
           </Text>
         </View>

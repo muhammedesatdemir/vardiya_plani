@@ -6,11 +6,12 @@
  * Weekday headers and day cells share the same width system.
  */
 
-import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../context';
 import { DayCell } from './DayCell';
 import type { PlannedDay, ShiftType } from '../../types';
 
+import { DENSE_MAX_FONT_SCALE } from '../../constants/typography';
 interface CalendarDayData {
   day: number | null;
   dateStr: string | null;
@@ -39,15 +40,22 @@ export function CalendarGrid({ days, selectedDate, onDayPress }: CalendarGridPro
   const availableWidth = screenWidth - gridPadding;
   const cellSize = Math.floor(availableWidth / 7);
 
+  // Küçük / yakınlaştırılmış ekranlarda 6 satırlık ay sığmazsa ızgara
+  // kaydırılır; alttaki "Ay Oluştur" çubuğunun arkasına girmez. Sığan
+  // ekranda kaydırma olmaz, görünüm aynıdır.
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+    >
       {/* Weekday Headers - Perfectly aligned with grid */}
       <View style={[styles.weekdayRow, { paddingHorizontal: gridPadding / 2 }]}>
         {WEEKDAYS.map((day, index) => {
           const isWeekend = index >= 5;
           return (
             <View key={day} style={[styles.weekdayCell, { width: cellSize }]}>
-              <Text
+              <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE}
                 style={[
                   styles.weekdayText,
                   { color: isWeekend ? colors.textMuted : colors.textSecondary },
@@ -85,7 +93,7 @@ export function CalendarGrid({ days, selectedDate, onDayPress }: CalendarGridPro
           );
         })}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 

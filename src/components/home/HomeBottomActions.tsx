@@ -14,6 +14,7 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '../../context';
 import { PressableScale } from '../ui';
 
+import { MAX_FONT_SCALE } from '../../constants/typography';
 interface HomeBottomActionsProps {
   onPressSummary: () => void;
   onPressNotes: () => void;
@@ -35,11 +36,11 @@ export function HomeBottomActions({
         rippleColor="rgba(59,130,246,0.10)"
       >
         <View style={[styles.iconContainer, { backgroundColor: colors.iconChipBg }]}>
-          <Text style={[styles.icon, { color: colors.iconChipFg }]}>⏱</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.icon, { color: colors.iconChipFg }]}>⏱</Text>
         </View>
         <View style={styles.textContainer}>
-          <Text style={[styles.label, { color: colors.text }]}>Mesai Özeti</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.label, { color: colors.text }]}>Mesai Özeti</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.subtitle, { color: colors.textMuted }]}>
             Fazla / eksik saat
           </Text>
         </View>
@@ -53,11 +54,11 @@ export function HomeBottomActions({
         rippleColor="rgba(59,130,246,0.10)"
       >
         <View style={[styles.iconContainer, { backgroundColor: colors.iconChipBg }]}>
-          <Text style={[styles.icon, { color: colors.iconChipFg }]}>📝</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.icon, { color: colors.iconChipFg }]}>📝</Text>
         </View>
         <View style={styles.textContainer}>
-          <Text style={[styles.label, { color: colors.text }]}>Aylık Notlar</Text>
-          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.label, { color: colors.text }]}>Aylık Notlar</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.subtitle, { color: colors.textMuted }]}>
             Bu ayın notları
           </Text>
         </View>

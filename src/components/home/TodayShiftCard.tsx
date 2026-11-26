@@ -12,6 +12,7 @@ import { useTheme } from '../../context';
 import { getEffectiveShiftTime, isOvernightFromHM } from '../../utils/shiftTime';
 import type { PlannedDay, ShiftType } from '../../types';
 
+import { MAX_FONT_SCALE } from '../../constants/typography';
 interface NextShiftInfo {
   dayLabel: string;
   shiftName: string;
@@ -69,13 +70,13 @@ export function TodayShiftCard({
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.todayBadge}>
-            <Text style={styles.todayBadgeText}>BUGÜN</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.todayBadgeText}>BUGÜN</Text>
           </View>
-          <Text style={styles.dateText}>{formattedDate}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.dateText}>{formattedDate}</Text>
         </View>
         {isLocked && (
           <View style={styles.lockIndicator}>
-            <Text style={styles.lockIcon}>🔒</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.lockIcon}>🔒</Text>
           </View>
         )}
       </View>
@@ -83,30 +84,30 @@ export function TodayShiftCard({
       {/* Main Content */}
       {hasShift ? (
         <View style={styles.content}>
-          <Text style={styles.shiftName}>{shiftType.name}</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.shiftName}>{shiftType.name}</Text>
 
           {shiftType.isWorking && effectiveTime.startTime && effectiveTime.endTime ? (
             <View style={styles.timeContainer}>
-              <Text style={styles.timeText}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.timeText}>
                 {effectiveTime.startTime} – {effectiveTime.endTime}
               </Text>
               {effectiveTime.isCustom && (
                 <View style={styles.customBadge}>
-                  <Text style={styles.customBadgeText}>özel</Text>
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.customBadgeText}>özel</Text>
                 </View>
               )}
               {isOvernightFromHM(effectiveTime.startTime, effectiveTime.endTime) && (
-                <Text style={styles.overnightHint}>(ertesi gün)</Text>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.overnightHint}>(ertesi gün)</Text>
               )}
             </View>
           ) : (
-            <Text style={styles.statusText}>Bugün izinlisiniz</Text>
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.statusText}>Bugün izinlisiniz</Text>
           )}
 
           {/* Context Line - Next shift info (especially useful for Off days) */}
           {nextWorkingShift && (
             <View style={styles.contextLine}>
-              <Text style={styles.contextText}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.contextText}>
                 Sonraki: {nextWorkingShift.dayLabel} {nextWorkingShift.shiftName}
                 {nextWorkingShift.time ? ` ${nextWorkingShift.time}` : ''}
               </Text>
@@ -116,8 +117,8 @@ export function TodayShiftCard({
           {/* Note Preview - Integrated */}
           {hasNote && (
             <View style={styles.noteRow}>
-              <Text style={styles.noteIcon}>📝</Text>
-              <Text style={styles.noteText} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.noteIcon}>📝</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.noteText} numberOfLines={1}>
                 {plannedDay.note}
               </Text>
             </View>
@@ -126,8 +127,8 @@ export function TodayShiftCard({
       ) : (
         /* No Plan State */
         <View style={styles.noPlanContent}>
-          <Text style={styles.noPlanTitle}>Plan Yok</Text>
-          <Text style={styles.noPlanSubtitle}>Henüz plan oluşturulmamış</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.noPlanTitle}>Plan Yok</Text>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.noPlanSubtitle}>Henüz plan oluşturulmamış</Text>
           {onCreatePlan && (
             <Pressable
               style={({ pressed }) => [
@@ -136,7 +137,7 @@ export function TodayShiftCard({
               ]}
               onPress={onCreatePlan}
             >
-              <Text style={styles.createButtonText}>Plan Oluştur</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.createButtonText}>Plan Oluştur</Text>
             </Pressable>
           )}
         </View>

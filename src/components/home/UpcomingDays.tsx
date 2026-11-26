@@ -6,12 +6,13 @@
  * Refined note indicator.
  */
 
-import { View, Text, StyleSheet, ScrollView, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context';
 import { getEffectiveShiftTime } from '../../utils/shiftTime';
 import type { PlannedDay, ShiftType } from '../../types';
 
+import { DENSE_MAX_FONT_SCALE } from '../../constants/typography';
 interface DayPreview {
   date: string;
   dayName: string;
@@ -29,10 +30,19 @@ interface UpcomingDaysProps {
 export function UpcomingDays({ days }: UpcomingDaysProps) {
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { width: screenWidth } = useWindowDimensions();
+
+  // Kart genişliği ekrana göre: her telefonda (ekran yakınlaştırma açık
+  // olsa da) ilk 5 gün tam görünür, kalanı kaydırılarak gelir.
+  // 16+16 sayfa kenarı, 4 × 10 kart arası, bugün kartı +6 → 78.
+  const cardWidth = Math.max(54, Math.min(74, Math.floor((screenWidth - 78) / 5)));
+  const cardHeight = Math.round(cardWidth * 1.48);
+  const sizeNormal = { width: cardWidth, minHeight: cardHeight };
+  const sizeToday = { width: cardWidth + 6, minHeight: cardHeight + 6 };
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+      <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[styles.sectionTitle, { color: colors.textSecondary }]}>
         Önümüzdeki 7 Gün
       </Text>
       <ScrollView
@@ -55,6 +65,7 @@ export function UpcomingDays({ days }: UpcomingDaysProps) {
               key={item.date}
               style={({ pressed }) => [
                 styles.dayCard,
+                item.isToday ? sizeToday : sizeNormal,
                 { backgroundColor: bgColor },
                 item.isToday && styles.dayCardToday,
                 item.isTomorrow && styles.dayCardTomorrow,
@@ -68,18 +79,18 @@ export function UpcomingDays({ days }: UpcomingDaysProps) {
                   styles.dayLabel,
                   item.isToday ? styles.dayLabelToday : styles.dayLabelTomorrow,
                 ]}>
-                  <Text style={styles.dayLabelText}>
+                  <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={styles.dayLabelText}>
                     {item.isToday ? 'Bugün' : 'Yarın'}
                   </Text>
                 </View>
               ) : (
-                <Text style={[styles.dayName, { color: mutedColor }]}>
+                <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[styles.dayName, { color: mutedColor }]}>
                   {item.dayName}
                 </Text>
               )}
 
               {/* Day Number - Main focus */}
-              <Text style={[
+              <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[
                 styles.dayNum,
                 { color: textColor },
                 item.isToday && styles.dayNumToday,
@@ -88,7 +99,7 @@ export function UpcomingDays({ days }: UpcomingDaysProps) {
               </Text>
 
               {/* Shift Code */}
-              <Text style={[styles.shiftCode, { color: textColor }]}>
+              <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[styles.shiftCode, { color: textColor }]}>
                 {item.shiftType?.shortName ?? '—'}
               </Text>
 
@@ -105,7 +116,7 @@ export function UpcomingDays({ days }: UpcomingDaysProps) {
                     { backgroundColor: hasShift ? 'rgba(255,255,255,0.5)' : colors.primary }
                   ]} />
                 ) : isLocked ? (
-                  <Text style={styles.lockIcon}>🔒</Text>
+                  <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={styles.lockIcon}>🔒</Text>
                 ) : (
                   <View style={styles.indicatorSpacer} />
                 )}
@@ -141,8 +152,9 @@ const styles = StyleSheet.create({
   // the UI thread long enough to drop tap events. Border + scale on the today
   // card carry the visual hierarchy instead.
   dayCard: {
-    width: 62,
-    height: 92,
+    // Genişlik/yükseklik ekran genişliğine göre bileşende hesaplanır
+    // (varsayılan telefonda ≈ 62 × 92). Yükseklik minHeight: büyük yazıda
+    // metin kartın dışına taşmak yerine kart uzar.
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -150,8 +162,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   dayCardToday: {
-    width: 68,
-    height: 98,
     borderWidth: 2.5,
     borderColor: '#3B82F6',
     transform: [{ scale: 1.02 }],

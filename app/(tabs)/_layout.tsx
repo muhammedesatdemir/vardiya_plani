@@ -8,6 +8,7 @@ import { Tabs } from 'expo-router';
 import { Text, View, StyleSheet } from 'react-native';
 import { useTheme } from '../../src/context';
 
+import { MAX_FONT_SCALE } from '../../src/constants/typography';
 // Simple icon component (will be replaced with proper icons later)
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
   const iconMap: Record<string, string> = {
@@ -18,7 +19,7 @@ function TabIcon({ name, focused }: { name: string; focused: boolean }) {
 
   return (
     <View style={styles.iconContainer}>
-      <Text style={[styles.icon, focused && styles.iconFocused]}>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.icon, focused && styles.iconFocused]}>
         {iconMap[name] ?? '•'}
       </Text>
     </View>
@@ -53,8 +54,8 @@ export default function TabLayout() {
           tabBarIcon: ({ focused }) => <TabIcon name="home" focused={focused} />,
           headerTitle: () => (
             <View style={styles.brandHeader}>
-              <Text style={styles.brandName}>Vardiya Planı</Text>
-              <Text style={styles.brandProduct}>Demrivo</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.brandName}>Vardiya Planı</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.brandProduct}>Demrivo</Text>
             </View>
           ),
           headerTitleAlign: 'center',

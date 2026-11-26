@@ -13,6 +13,7 @@ import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { useTheme } from '../../context';
 import type { PlannedDay, ShiftType } from '../../types';
 
+import { DENSE_MAX_FONT_SCALE } from '../../constants/typography';
 interface DayCellProps {
   day: number | null;
   dateStr: string | null;
@@ -111,7 +112,7 @@ export function DayCell({
       <View style={[styles.cellWrapper, { width: cellSize, height: cellSize * 1.15 }]}>
         <View style={[styles.cell, styles.emptyCell, { backgroundColor: colors.background }]}>
           {/* Keep same internal structure for consistent layout */}
-          <Text style={[styles.dayNumber, { opacity: 0 }]}> </Text>
+          <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[styles.dayNumber, { opacity: 0 }]}> </Text>
           <View style={styles.emptyShiftPlaceholder}>
             <View style={{ width: 12, height: 2 }} />
           </View>
@@ -175,7 +176,7 @@ export function DayCell({
         )}
 
         {/* Day Number */}
-        <Text
+        <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE}
           style={[
             styles.dayNumber,
             isToday && styles.todayNumber,
@@ -203,7 +204,7 @@ export function DayCell({
         {/* Shift Label */}
         {hasShift ? (
           <View style={[styles.shiftLabel, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
-            <Text
+            <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE}
               style={[styles.shiftText, { color: shiftColors.text }]}
               numberOfLines={1}
             >

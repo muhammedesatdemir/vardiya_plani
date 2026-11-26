@@ -124,6 +124,11 @@ export function NotesSheet({ visible, onClose }: NotesSheetProps) {
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      // Android: pencere her cihazda sistem çubuklarının arkasına çizilsin;
+      // alt boşluk aşağıda insets.bottom ile tutarlı hesaplanır (bazı
+      // üreticilerde Modal'ın kendi davranışı cihaza göre değişiyordu).
+      statusBarTranslucent
+      navigationBarTranslucent
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable

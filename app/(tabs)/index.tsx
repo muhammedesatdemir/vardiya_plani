@@ -11,7 +11,7 @@
  * - "İyi tasarlanmış" ürün hissi vermeli
  */
 
-import { View, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useScheduleStore, selectTodayShift } from '../../src/stores';
@@ -235,6 +235,14 @@ export default function HomeScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       onLayout={handleFirstLayout}
     >
+      {/* Kaydırılabilir içerik: büyük yazı / ekran yakınlaştırma açık
+          telefonlarda içerik ekrana sığmazsa alttaki kartlar sekme
+          çubuğunun arkasında kesilmesin. Sığan telefonda görünüm aynıdır. */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
       {/* Today's Shift - Hero Card with context */}
       <TodayShiftCard
         date={today}
@@ -265,6 +273,7 @@ export default function HomeScreen() {
         onPressSummary={() => setSummaryVisible(true)}
         onPressNotes={() => setNotesVisible(true)}
       />
+      </ScrollView>
 
       <SummarySheet
         visible={summaryVisible}
@@ -281,6 +290,11 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
     padding: 16,
     paddingTop: 12,
   },

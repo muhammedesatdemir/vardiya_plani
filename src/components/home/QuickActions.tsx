@@ -9,6 +9,7 @@ import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useTheme } from '../../context';
 import { PressableScale } from '../ui';
 
+import { MAX_FONT_SCALE } from '../../constants/typography';
 interface QuickAction {
   id: string;
   icon: string;
@@ -26,7 +27,7 @@ export function QuickActions({ actions }: QuickActionsProps) {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.sectionTitle, { color: colors.textSecondary }]}>
         Hızlı İşlemler
       </Text>
       <View style={styles.row}>
@@ -43,14 +44,14 @@ export function QuickActions({ actions }: QuickActionsProps) {
             rippleColor="rgba(59,130,246,0.10)"
           >
             <View style={[styles.iconContainer, { backgroundColor: colors.iconChipBg }]}>
-              <Text style={[styles.icon, { color: colors.iconChipFg }]}>{action.icon}</Text>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.icon, { color: colors.iconChipFg }]}>{action.icon}</Text>
             </View>
             <View style={styles.textContainer}>
-              <Text style={[styles.label, { color: colors.text }]}>
+              <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.label, { color: colors.text }]}>
                 {action.label}
               </Text>
               {action.subtitle && (
-                <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.subtitle, { color: colors.textMuted }]}>
                   {action.subtitle}
                 </Text>
               )}

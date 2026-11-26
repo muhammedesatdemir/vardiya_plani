@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context';
 import { PressableScale } from '../ui';
 
+import { MAX_FONT_SCALE } from '../../constants/typography';
 interface CalendarActionsProps {
   onGenerate: () => void;
   onRevise: () => void;
@@ -42,7 +43,7 @@ export function CalendarActions({ onGenerate, onRevise }: CalendarActionsProps) 
         rippleColor="rgba(59,130,246,0.10)"
         accessibilityLabel="Tarih aralığını toplu değiştir"
       >
-        <Text style={[styles.secondaryText, { color: colors.text }]}>Toplu Değiştir</Text>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.secondaryText, { color: colors.text }]}>Toplu Değiştir</Text>
       </PressableScale>
       <PressableScale
         style={styles.button}
@@ -56,7 +57,7 @@ export function CalendarActions({ onGenerate, onRevise }: CalendarActionsProps) 
           <View style={styles.plusHorizontal} />
           <View style={styles.plusVertical} />
         </View>
-        <Text style={styles.buttonText}>Ay Oluştur</Text>
+        <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.buttonText}>Ay Oluştur</Text>
       </PressableScale>
       </View>
     </View>
