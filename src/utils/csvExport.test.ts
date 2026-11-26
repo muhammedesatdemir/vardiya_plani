@@ -63,11 +63,11 @@ describe('buildScheduleCsv', () => {
       },
       shiftTypes: shifts,
       resolveOvertimeRate: () => 150,
-      resolvePositionName: (d) => (d.date === '2026-03-03' ? 'Reçme' : null),
+      resolvePositionName: (d) => (d.date === '2026-03-03' ? 'Ütü Paket' : null),
     });
     const r = rows(csv);
     expect(r[1]).toBe('2026-03-01;Pazar;Off;;;;;;;;Hayır');
-    expect(r[2]).toBe('2026-03-03;Salı;Sabah;07:00;15:00;150;150;30;Reçme;"x; ""y""";Evet');
+    expect(r[2]).toBe('2026-03-03;Salı;Sabah;07:00;15:00;150;150;30;Ütü Paket;"x; ""y""";Evet');
   });
 
   test('fazla mesai yoksa oran yazılmaz', () => {

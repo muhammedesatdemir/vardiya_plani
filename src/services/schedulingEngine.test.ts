@@ -941,11 +941,11 @@ describe('carryPersonalRecords', () => {
     isLocked: false,
     source: 'manual',
     templateId: null,
-    note: 'Singer bozuldu',
+    note: 'Makine bozuldu',
     overtimeMinutes: 90,
     shortageMinutes: 30,
     overtimeRate: 200,
-    positionId: 'pos_reçme',
+    positionId: 'pos_utu_paket',
     customStartTime: '08:00',
     customEndTime: '16:00',
   };
@@ -956,11 +956,11 @@ describe('carryPersonalRecords', () => {
 
   test('vardiya aynıysa tüm kişisel kayıtlar ve özel saat korunur', () => {
     expect(carryPersonalRecords(base, '0715')).toEqual({
-      note: 'Singer bozuldu',
+      note: 'Makine bozuldu',
       overtimeMinutes: 90,
       shortageMinutes: 30,
       overtimeRate: 200,
-      positionId: 'pos_reçme',
+      positionId: 'pos_utu_paket',
       customStartTime: '08:00',
       customEndTime: '16:00',
     });
@@ -970,9 +970,9 @@ describe('carryPersonalRecords', () => {
     const r = carryPersonalRecords(base, '1523');
     expect(r.customStartTime).toBeUndefined();
     expect(r.customEndTime).toBeUndefined();
-    expect(r.note).toBe('Singer bozuldu');
+    expect(r.note).toBe('Makine bozuldu');
     expect(r.overtimeMinutes).toBe(90);
-    expect(r.positionId).toBe('pos_reçme');
+    expect(r.positionId).toBe('pos_utu_paket');
   });
 
   test('olmayan alanları eklemez', () => {
@@ -1002,7 +1002,7 @@ describe('generateDays: kişisel kayıt koruması', () => {
         isLocked: true,
         source: 'manual',
         templateId: null,
-        note: 'Reçmede çalıştım',
+        note: 'Ütü pakette çalıştım',
         overtimeMinutes: 120,
         shortageMinutes: 15,
         overtimeRate: 150,
@@ -1012,7 +1012,7 @@ describe('generateDays: kişisel kayıt koruması', () => {
     const result = generateDays(mockTemplate, opts, existing, mockShiftTypes);
     const day = result.find((d) => d.date === '2026-03-03');
     expect(day?.shiftCode).toBe('0715'); // vardiya şablona göre değişti
-    expect(day?.note).toBe('Reçmede çalıştım');
+    expect(day?.note).toBe('Ütü pakette çalıştım');
     expect(day?.overtimeMinutes).toBe(120);
     expect(day?.shortageMinutes).toBe(15);
     expect(day?.overtimeRate).toBe(150);

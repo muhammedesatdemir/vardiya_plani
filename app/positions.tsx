@@ -1,7 +1,7 @@
 /**
  * Görev / Bölümlerim (v1.1 Madde 8)
  *
- * - Kullanıcının kendi görev listesi (Singer, Reçme, Mutfak…): ekle,
+ * - Kullanıcının kendi görev listesi (Dikim, Mutfak, Kasiyer…): ekle,
  *   yeniden adlandır, arşivle (kullanılmış görev silinmez).
  * - "Genelde hangi bölümde çalışıyorsunuz?" varsayılan seçimi. Değişiklik
  *   "hangi tarihten itibaren" sorusuyla geçmişe eklenir; geçmiş değişmez.
@@ -137,7 +137,7 @@ export default function PositionsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.intro, { color: colors.textSecondary }]}>
-          Çalıştığınız bölümleri ekleyin (örn. Singer, Reçme, Mutfak). Genelde
+          Çalıştığınız bölümleri ekleyin (örn. Dikim, Ütü Paket, Mutfak, Garson, Kasiyer). Genelde
           çalıştığınız bölümü seçin; yalnızca farklı bir yerde çalıştığınız
           günleri gün detayından işaretlemeniz yeterli.
         </Text>
@@ -205,7 +205,7 @@ export default function PositionsScreen() {
                 style={[styles.input, { color: colors.text }]}
                 value={newName}
                 onChangeText={setNewName}
-                placeholder="Yeni görev adı"
+                placeholder="Örn: Dikim, Ütü Paket, Mutfak, Garson, Kasiyer"
                 placeholderTextColor={colors.textMuted}
                 maxLength={30}
                 onSubmitEditing={handleAdd}

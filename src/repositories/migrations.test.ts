@@ -112,8 +112,8 @@ describe('migrateStorageData: sürüm 2', () => {
   test('görev listesi korunur, yoksa boş liste', () => {
     const once = migrateStorageData(v1File()).data;
     expect(once.positions).toEqual([]);
-    const withPos = { ...once, positions: [{ id: 'p1', name: 'Singer' }] };
-    expect(migrateStorageData(withPos).data.positions).toEqual([{ id: 'p1', name: 'Singer' }]);
+    const withPos = { ...once, positions: [{ id: 'p1', name: 'Dikim' }] };
+    expect(migrateStorageData(withPos).data.positions).toEqual([{ id: 'p1', name: 'Dikim' }]);
   });
 });
 

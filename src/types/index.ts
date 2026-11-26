@@ -66,7 +66,7 @@ export interface PlannedDay {
 
 export interface Position {
   id: string;
-  name: string;              // "Singer", "Reçme", "Mutfak"
+  name: string;              // "Dikim", "Ütü Paket", "Mutfak"
   color?: string;
   /** Kullanılmış görev silinmez, arşivlenir (geçmiş kayıtlar kaybolmasın). */
   archived?: boolean;
