@@ -9,6 +9,9 @@
  * 2. Locked days are NEVER modified by auto operations
  * 3. Manual days are preserved by default
  * 4. Month continuity is maintained via phase calculation
+ * 5. Personal records (note, overtime, shortage, rate, position) are never
+ *    dropped by auto operations — see carryPersonalRecords
+
  */
 
 import type {
@@ -20,6 +23,43 @@ import type {
   ShiftType,
 } from '../types';
 import { getDaysInRange, getPreviousMonthLastDay } from '../utils/date';
+
+// ============================================
+// PERSONAL RECORDS
+// ============================================
+
+/**
+ * Bir gün otomatik işlemle (oluşturma / tarih aralığı revizyonu) yeniden
+ * yazılırken kullanıcının kişisel kayıtlarını taşır.
+ *
+ * Kural: "Kişisel kayıtlar asla silinmez, vardiya serbestçe değişir."
+ * - Not, fazla mesai, eksik saat, mesai oranı ve görev her zaman korunur
+ *   (vardiya izne dönse bile — kullanıcı o gün gerçekten çalışmış olabilir).
+ * - Güne özel saat yalnızca vardiya aynı kalırsa korunur; vardiya değişirse
+ *   eski vardiyaya ait olduğu için düşer.
+ * - Kilit asla otomatik konmaz; bu fonksiyon isLocked/source'a dokunmaz.
+ */
+export function carryPersonalRecords(
+  existing: PlannedDay | undefined,
+  newShiftCode: string
+): Partial<PlannedDay> & { note: string | null } {
+  if (!existing) return { note: null };
+
+  const carried: Partial<PlannedDay> & { note: string | null } = {
+    note: existing.note ?? null,
+  };
+  if (existing.overtimeMinutes !== undefined) carried.overtimeMinutes = existing.overtimeMinutes;
+  if (existing.shortageMinutes !== undefined) carried.shortageMinutes = existing.shortageMinutes;
+  if (existing.overtimeRate !== undefined) carried.overtimeRate = existing.overtimeRate;
+  if (existing.positionId !== undefined) carried.positionId = existing.positionId;
+
+  if (existing.shiftCode === newShiftCode) {
+    if (existing.customStartTime !== undefined) carried.customStartTime = existing.customStartTime;
+    if (existing.customEndTime !== undefined) carried.customEndTime = existing.customEndTime;
+  }
+
+  return carried;
+}
 
 // ============================================
 // GENERATE DAYS
@@ -87,7 +127,7 @@ export function generateDays(
       isLocked: false,
       source: 'generated',
       templateId: template.id,
-      note: null,
+      ...carryPersonalRecords(existing, shiftCode),
       cycleIndex, // Save cycle position for continuity across months
     });
   }
@@ -205,6 +245,87 @@ export function calculatePhaseForAlignment(
 }
 
 // ============================================
+// MONTH PLANNING (başlangıç noktası)
+// ============================================
+
+/**
+ * Plan oluştururken ilk ayın nereden başlayacağı:
+ * - month_start: ayın 1'inden, önceki ayın son gününden döngü devam eder.
+ * - today: bugünden, seçilen döngü adımıyla başlar.
+ * - week_start: ayın ilk Pazartesi'sinden, seçilen döngü adımıyla başlar.
+ *   İlk Pazartesi'den önceki günler önceki döngüden devam eder (aynı şablon
+ *   önceki ayda kullanılmışsa doldurulur; değilse mevcut plan olduğu gibi
+ *   kalır, boşaltılmaz).
+ * İlk aydan sonraki aylar her zaman month_start mantığıyla devam eder.
+ */
+export type StartPoint = 'month_start' | 'today' | 'week_start';
+
+export interface GenerationSegment {
+  startDate: string;
+  endDate: string;
+  phaseOffset: number;
+}
+
+function isoDate(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Ayın ilk Pazartesi'sinin gün numarası (1–7). */
+export function getFirstMondayOfMonth(year: number, month: number): number {
+  const weekday = new Date(year, month - 1, 1).getDay(); // 0 = Pazar, 1 = Pazartesi
+  return ((8 - weekday) % 7) + 1;
+}
+
+export function planMonthSegments(params: {
+  year: number;
+  month: number;
+  template: ProgramTemplate;
+  startPoint: StartPoint;
+  /** Bugünün gün numarası (startPoint = 'today' için). */
+  todayDay?: number;
+  /** Başlangıç gününün döngüdeki yeri (0 tabanlı); varsayılan 0. */
+  startCycleIndex?: number;
+  /** Ayın 1'inden önceki gün (önceki ayın son günü). */
+  prevDay?: PlannedDay | null;
+}): GenerationSegment[] {
+  const { year, month, template, startPoint, todayDay = 1, prevDay } = params;
+  const lastDay = new Date(year, month, 0).getDate();
+  const endDate = isoDate(year, month, lastDay);
+  const length = template.cycleLength;
+  const rawStart = params.startCycleIndex ?? 0;
+  const chosenPhase = ((Math.floor(rawStart) % length) + length) % length;
+
+  const continuityPhase = () =>
+    calculatePhaseForNewMonth(template, prevDay?.shiftCode ?? null, prevDay?.cycleIndex);
+
+  if (startPoint === 'today') {
+    const startDay = Math.min(Math.max(1, todayDay), lastDay);
+    return [{ startDate: isoDate(year, month, startDay), endDate, phaseOffset: chosenPhase }];
+  }
+
+  if (startPoint === 'week_start') {
+    const monday = getFirstMondayOfMonth(year, month);
+    const segments: GenerationSegment[] = [];
+    const canContinue =
+      monday > 1 &&
+      !!prevDay &&
+      prevDay.templateId === template.id &&
+      prevDay.cycleIndex !== undefined;
+    if (canContinue) {
+      segments.push({
+        startDate: isoDate(year, month, 1),
+        endDate: isoDate(year, month, monday - 1),
+        phaseOffset: continuityPhase(),
+      });
+    }
+    segments.push({ startDate: isoDate(year, month, monday), endDate, phaseOffset: chosenPhase });
+    return segments;
+  }
+
+  return [{ startDate: isoDate(year, month, 1), endDate, phaseOffset: continuityPhase() }];
+}
+
+// ============================================
 // RANGE REVISION
 // ============================================
 
@@ -270,15 +391,7 @@ export function reviseRange(
         isLocked: false,
         source: 'revised',
         templateId: null,
-        note: existing?.note ?? null, // Preserve existing note
-        // Fazla mesai / eksik saat değerlerini koru — toplu değişiklikte
-        // kilitli (override edilmiş) günün sayısal verileri kaybolmasın.
-        ...(existing?.overtimeMinutes !== undefined
-          ? { overtimeMinutes: existing.overtimeMinutes }
-          : {}),
-        ...(existing?.shortageMinutes !== undefined
-          ? { shortageMinutes: existing.shortageMinutes }
-          : {}),
+        ...carryPersonalRecords(existing, shiftCode),
       });
     }
   } else if (mode === 'from_template') {
@@ -322,16 +435,8 @@ export function reviseRange(
         isLocked: false,
         source: 'revised',
         templateId: template.id,
-        note: existing?.note ?? null,
+        ...carryPersonalRecords(existing, newShiftCode),
         cycleIndex, // Save cycle position for continuity
-        // Fazla mesai / eksik saat değerlerini koru — toplu değişiklikte
-        // kilitli (override edilmiş) günün sayısal verileri kaybolmasın.
-        ...(existing?.overtimeMinutes !== undefined
-          ? { overtimeMinutes: existing.overtimeMinutes }
-          : {}),
-        ...(existing?.shortageMinutes !== undefined
-          ? { shortageMinutes: existing.shortageMinutes }
-          : {}),
       });
     }
   }

@@ -5,10 +5,8 @@
  * kullanılan yardımcılar.
  *
  * Kural: Fazla mesai ve eksik saat ayrı hesaplanır — birbirinden mahsup
- * edilmez, net mesai/ücret hesabı yapılmaz.
+ * edilmez. Aylık toplamlar ve mesai hesabı için bkz. overtimePay.ts.
  */
-
-import type { PlannedDay } from '../types';
 
 /**
  * Toplam dakikayı saat ve dakikaya ayrıştır.
@@ -39,29 +37,4 @@ export function formatDurationTR(total: number): string {
   if (h === 0) return `${m} dakika`;
   if (m === 0) return `${h} saat`;
   return `${h} saat ${m} dakika`;
-}
-
-/**
- * Belirli bir ay için planlı günler üzerinde fazla mesai ve eksik saati ayrı
- * ayrı toplar. Performans için tüm planlı günler taranmaz — sadece o aya ait
- * tarih anahtarları (YYYY-MM- prefix) kontrol edilir.
- */
-export function sumMonthDurations(
-  plannedDays: Record<string, PlannedDay>,
-  year: number,
-  month: number,
-): { overtime: number; shortage: number } {
-  const prefix = `${year}-${String(month).padStart(2, '0')}-`;
-  let overtime = 0;
-  let shortage = 0;
-
-  for (const date in plannedDays) {
-    if (!date.startsWith(prefix)) continue;
-    const day = plannedDays[date];
-    if (!day) continue;
-    overtime += day.overtimeMinutes ?? 0;
-    shortage += day.shortageMinutes ?? 0;
-  }
-
-  return { overtime, shortage };
 }

@@ -85,6 +85,10 @@ export default function CalendarScreen() {
     router.push('/generate');
   };
 
+  const handleRevise = () => {
+    router.push('/revise');
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
@@ -105,7 +109,7 @@ export default function CalendarScreen() {
       />
 
       {/* Actions */}
-      <CalendarActions onGenerate={handleGenerate} />
+      <CalendarActions onGenerate={handleGenerate} onRevise={handleRevise} />
     </View>
   );
 }

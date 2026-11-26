@@ -14,7 +14,6 @@ import {
   ScrollView,
   Modal,
   Platform,
-  Share,
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -24,6 +23,19 @@ import { useTheme } from '../../src/context';
 import { PressableScale } from '../../src/components/ui';
 import { File as ExpoFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import Constants from 'expo-constants';
+import { buildScheduleCsv, buildExportFileName } from '../../src/utils/csvExport';
+import { deleteExportFiles } from '../../src/utils/exportFiles';
+import { getDefaultOvertimeRate, resolveOvertimeRate } from '../../src/utils/overtimePay';
+import {
+  getDefaultPositionAt,
+  getPositionName,
+  resolveDayPosition,
+} from '../../src/utils/positions';
+import { getTodayISO } from '../../src/utils/date';
+
+// Sürüm metni app.json'dan gelir (elle güncellenen sabit metin yerine).
+const APP_VERSION = Constants.expoConfig?.version ?? '';
 
 type ModalType = 'export' | 'delete' | null;
 
@@ -36,6 +48,7 @@ export default function SettingsScreen() {
   const templates = useScheduleStore((state) => state.templates);
   const plannedDays = useScheduleStore((state) => state.plannedDays);
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
+  const positions = useScheduleStore((state) => state.positions);
   const updateSettings = useScheduleStore((state) => state.updateSettings);
   const clearAllData = useScheduleStore((state) => state.clearAllData);
 
@@ -47,57 +60,40 @@ export default function SettingsScreen() {
     (t) => t.id === settings.activeTemplateId
   );
 
-  // Generate CSV content for Excel
-  const generateExcelContent = (): string => {
-    // BOM for UTF-8 Excel compatibility
-    const BOM = '\uFEFF';
-
-    // Header
-    let csv = BOM + 'Tarih,Gün,Vardiya,Saat Başlangıç,Saat Bitiş,Not,Korumalı\n';
-
-    // Sort dates
-    const sortedDates = Object.keys(plannedDays).sort();
-
-    // Get day names in Turkish
-    const dayNames = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
-
-    for (const dateStr of sortedDates) {
-      const day = plannedDays[dateStr];
-      if (!day) continue;
-      const shift = shiftTypes.find(st => st.code === day.shiftCode);
-      // Parse as local date — new Date('YYYY-MM-DD') treats the string as UTC
-      // which can shift the weekday by one in non-UTC timezones.
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const date = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
-      const dayName = dayNames[date.getDay()] ?? '';
-
-      const row = [
-        dateStr,
-        dayName,
-        shift?.name || day.shiftCode,
-        shift?.startTime || '',
-        shift?.endTime || '',
-        day.note ? `"${day.note.replace(/"/g, '""')}"` : '',
-        day.isLocked ? 'Evet' : 'Hayır',
-      ];
-
-      csv += row.join(',') + '\n';
-    }
-
-    return csv;
-  };
+  // Mesai ve Görev satırlarının alt metinleri
+  const hasSalary = (settings.salaryHistory ?? []).length > 0;
+  const overtimeSubtext = `Varsayılan %${getDefaultOvertimeRate(settings)} · ${
+    hasSalary ? 'Maaş girildi' : 'Maaş girilmedi'
+  }`;
+  const activePositionCount = positions.filter((p) => !p.archived).length;
+  const defaultPositionName = getPositionName(
+    positions,
+    getDefaultPositionAt(settings.defaultPositionHistory, getTodayISO())
+  );
+  const positionsSubtext =
+    activePositionCount === 0
+      ? 'O gün nerede çalıştığınızı kaydedin'
+      : defaultPositionName
+        ? `Genelde: ${defaultPositionName}`
+        : `${activePositionCount} görev`;
 
   const handleExport = async () => {
     setIsExporting(true);
 
     try {
-      const csvContent = generateExcelContent();
-      // Use local Y-M-D, not toISOString, to keep the filename date in the
-      // user's timezone (matches the day the user tapped "export").
-      const now = new Date();
-      const fileDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const fileName = `vardiya-plani-${fileDate}.csv`;
-      const file = new ExpoFile(Paths.cache, fileName);
+      const csvContent = buildScheduleCsv({
+        plannedDays,
+        shiftTypes,
+        resolveOvertimeRate: (day) => resolveOvertimeRate(day, settings),
+        resolvePositionName: (day) =>
+          getPositionName(
+            positions,
+            resolveDayPosition(day, shiftTypes, settings.defaultPositionHistory)?.positionId
+          ),
+      });
+      // Önceki dışa aktarmalardan kalan dosyaları temizle, sonra yenisini yaz.
+      deleteExportFiles();
+      const file = new ExpoFile(Paths.cache, buildExportFileName(new Date()));
       file.write(csvContent);
       const filePath = file.uri;
 
@@ -132,21 +128,16 @@ export default function SettingsScreen() {
         console.error('Share failed:', error);
       }
     }
+    // Paylaşım menüsü kapandıktan sonra önbellekteki kopyayı sil.
+    deleteExportFiles();
+    setExportFilePath(null);
     setActiveModal(null);
   };
 
-  const handleSaveExport = async () => {
-    if (!exportFilePath) return;
-
-    try {
-      // On mobile, sharing is the primary way to "save"
-      // User can choose to save to Files app from share sheet
-      await handleShareExport();
-    } catch (error) {
-      if (__DEV__) {
-        console.error('Save failed:', error);
-      }
-    }
+  const closeExportModal = () => {
+    deleteExportFiles();
+    setExportFilePath(null);
+    setActiveModal(null);
   };
 
   const handleClearData = () => {
@@ -154,6 +145,7 @@ export default function SettingsScreen() {
   };
 
   const confirmDelete = () => {
+    deleteExportFiles();
     clearAllData();
     setActiveModal(null);
   };
@@ -300,6 +292,90 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Mesai ve Görev Section */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+            MESAİ VE GÖREV
+          </Text>
+          <View style={[styles.card, styles.cardClip, { backgroundColor: colors.surface }]}>
+            <PressableScale
+              style={[styles.row, styles.navigationRow]}
+              onPress={() => router.push('/overtime-settings')}
+              borderRadius={16}
+              pressedScale={0.99}
+              rippleColor="rgba(16, 185, 129, 0.10)"
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconContainer, { backgroundColor: '#10B98120' }]}>
+                  <Text style={styles.emojiIcon}>⏫</Text>
+                </View>
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>Mesai Hesabı</Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
+                    {overtimeSubtext}
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
+                <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
+              </View>
+            </PressableScale>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <PressableScale
+              style={[styles.row, styles.navigationRow]}
+              onPress={() => router.push('/positions')}
+              borderRadius={16}
+              pressedScale={0.99}
+              rippleColor="rgba(245, 158, 11, 0.10)"
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconContainer, { backgroundColor: '#F59E0B20' }]}>
+                  <Text style={styles.emojiIcon}>🧵</Text>
+                </View>
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>Görev / Bölümlerim</Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textMuted }]} numberOfLines={1}>
+                    {positionsSubtext}
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
+                <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
+              </View>
+            </PressableScale>
+
+            {positions.length > 0 && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                <PressableScale
+                  style={[styles.row, styles.navigationRow]}
+                  onPress={() => router.push('/position-history')}
+                  borderRadius={16}
+                  pressedScale={0.99}
+                  rippleColor="rgba(59, 130, 246, 0.10)"
+                >
+                  <View style={styles.rowLeft}>
+                    <View style={[styles.iconContainer, { backgroundColor: '#3B82F620' }]}>
+                      <Text style={styles.emojiIcon}>📋</Text>
+                    </View>
+                    <View style={styles.rowTextBlock}>
+                      <Text style={[styles.rowLabel, { color: colors.text }]}>Görev Geçmişi</Text>
+                      <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
+                        Hangi gün nerede çalıştım?
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
+                    <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
+                  </View>
+                </PressableScale>
+              </>
+            )}
+          </View>
+        </View>
+
         {/* Veri Section */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
@@ -363,7 +439,7 @@ export default function SettingsScreen() {
                 Vardiya Planı
               </Text>
               <Text style={[styles.aboutVersion, { color: colors.textSecondary }]}>
-                Sürüm 1.2.4
+                {APP_VERSION ? `Sürüm ${APP_VERSION}` : ''}
               </Text>
             </View>
             <Text style={[styles.aboutMaker, { color: colors.textMuted }]}>
@@ -385,7 +461,7 @@ export default function SettingsScreen() {
         visible={activeModal === 'export'}
         transparent
         animationType="fade"
-        onRequestClose={() => setActiveModal(null)}
+        onRequestClose={closeExportModal}
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
@@ -408,7 +484,7 @@ export default function SettingsScreen() {
                   styles.modalButtonSecondary,
                   { backgroundColor: colors.surfaceSecondary },
                 ]}
-                onPress={() => setActiveModal(null)}
+                onPress={closeExportModal}
                 borderRadius={12}
                 pressedScale={0.98}
               >
@@ -451,7 +527,7 @@ export default function SettingsScreen() {
               Tüm veriler silinsin mi?
             </Text>
             <Text style={[styles.modalMessage, { color: colors.textSecondary }]}>
-              Bu işlem geri alınamaz. Tüm vardiya planlarınız, notlarınız ve ayarlarınız kalıcı olarak silinecektir.
+              Bu işlem geri alınamaz. Tüm vardiya planlarınız, notlarınız, mesai ve görev kayıtlarınız, maaş bilginiz ve ayarlarınız kalıcı olarak silinecektir.
             </Text>
             <View style={styles.modalActions}>
               <PressableScale
@@ -558,6 +634,12 @@ const styles = StyleSheet.create({
   rowSubtext: {
     fontSize: 13,
     marginTop: 2,
+  },
+  rowTextBlock: {
+    flexShrink: 1,
+  },
+  emojiIcon: {
+    fontSize: 17,
   },
   dangerText: {
     color: '#EF4444',

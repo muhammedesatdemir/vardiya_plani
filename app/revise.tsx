@@ -17,7 +17,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore, selectActiveTemplate } from '../src/stores';
 import { getMonthNameTR } from '../src/utils/turkish';
-import { getDayCount } from '../src/utils/date';
+import { getDayCount, formatDateShortTR, parseISODate } from '../src/utils/date';
 import { useTheme } from '../src/context';
 import { isOffCode } from '../src/constants/shifts';
 
@@ -166,9 +166,11 @@ export default function ReviseScreen() {
   };
 
   const formatSelectedRange = (): string => {
-    if (!startDate) return 'Tarih seçin';
-    if (!endDate) return startDate;
-    return `${startDate} → ${endDate}`;
+    if (!startDate) return 'Başlangıç ve bitiş gününe dokunun';
+    const start = formatDateShortTR(parseISODate(startDate));
+    if (!endDate) return `${start} → bitiş gününe dokunun`;
+    if (endDate === startDate) return start;
+    return `${start} → ${formatDateShortTR(parseISODate(endDate))}`;
   };
 
   const dynamicStyles = {
@@ -301,7 +303,7 @@ export default function ReviseScreen() {
                 key={shift.id}
                 style={[
                   styles.shiftCard,
-                  { borderColor: shift.color },
+                  { borderColor: shift.color, backgroundColor: colors.surface },
                   selectedShiftCode === shift.code && {
                     backgroundColor: shift.color,
                   },
@@ -311,6 +313,7 @@ export default function ReviseScreen() {
                 <Text
                   style={[
                     styles.shiftCode,
+                    { color: colors.text },
                     selectedShiftCode === shift.code && styles.shiftCodeSelected,
                   ]}
                 >
@@ -319,6 +322,7 @@ export default function ReviseScreen() {
                 <Text
                   style={[
                     styles.shiftName,
+                    { color: colors.textMuted },
                     selectedShiftCode === shift.code && styles.shiftNameSelected,
                   ]}
                 >
@@ -382,7 +386,7 @@ export default function ReviseScreen() {
           onPress={() => setOverrideLocked(!overrideLocked)}
         >
           <Text style={[styles.optionLabel, dynamicStyles.optionLabel]}>
-            Kilitli günlerin üzerine yaz
+            Korunan (🛡️) günlerin üzerine yaz
           </Text>
           <View
             style={[styles.checkbox, overrideLocked && styles.checkboxChecked]}
@@ -395,7 +399,7 @@ export default function ReviseScreen() {
           onPress={() => setOverrideManual(!overrideManual)}
         >
           <Text style={[styles.optionLabel, dynamicStyles.optionLabel]}>
-            Manuel günlerin üzerine yaz
+            Elle düzenlenen günlerin üzerine yaz
           </Text>
           <View
             style={[styles.checkbox, overrideManual && styles.checkboxChecked]}
@@ -408,9 +412,10 @@ export default function ReviseScreen() {
       {/* Warning */}
       <View style={[styles.warning, { backgroundColor: colors.warning }]}>
         <Text style={[styles.warningText, { color: colors.warningText }]}>
-          Seçili aralıktaki mevcut planlar{' '}
-          {overrideLocked ? '' : '(kilitli olanlar hariç) '}
-          üzerine yazılacaktır
+          Seçili aralıktaki vardiyalar{' '}
+          {overrideLocked ? '' : '(korunan günler hariç) '}
+          değiştirilecek. Notlar, fazla mesai, eksik saat ve görev kayıtları
+          korunur.
         </Text>
       </View>
 

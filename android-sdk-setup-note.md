@@ -35,12 +35,17 @@ adb --version
 
 ## Alternatif: Expo Go
 
-Native build yerine Expo Go kullanmak için:
+Native build yerine Expo Go kullanmak için (projede `expo-dev-client` kurulu
+olduğundan `--go` bayrağı gerekir):
 
 ```bash
-npx expo start
+npx expo start --go
 ```
 
 Ardından Expo Go uygulamasından QR kodu okutun.
 
-> **Not:** Bu projede `react-native-mmkv` native modül kullandığı için tam işlevsellik ancak development build ile çalışır.
+> **Not:** Veriler `expo-file-system` ile cihazdaki tek bir JSON dosyasında
+> saklanır (`vardiya-plani-data.json`); ek bir native depolama modülü yoktur.
+> Kullanılan tüm modüller Expo Go'da da bulunur. Yayın öncesi davranışı
+> (izinler, splash, ikon) doğrulamak için yine de development veya release
+> build kullanın.

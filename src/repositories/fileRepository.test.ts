@@ -207,21 +207,20 @@ describe('Repository Contract', () => {
   // --- Settings ---
 
   test('settings round-trip: set → get', () => {
-    repo.setSettings({ theme: 'dark', weekStartsOnMonday: false });
+    repo.setSettings({ theme: 'dark', activeTemplateId: 'template_byg_b1' });
 
     const settings = repo.getSettings();
     expect(settings.theme).toBe('dark');
-    expect(settings.weekStartsOnMonday).toBe(false);
-    expect(settings.showOffVariants).toBe(false);
+    expect(settings.activeTemplateId).toBe('template_byg_b1');
   });
 
   test('partial settings update preserves other fields', () => {
     repo.setSettings({ theme: 'dark' });
-    repo.setSettings({ showOffVariants: true });
+    repo.setSettings({ activeTemplateId: 'template_byg_c1' });
 
     const settings = repo.getSettings();
     expect(settings.theme).toBe('dark');
-    expect(settings.showOffVariants).toBe(true);
+    expect(settings.activeTemplateId).toBe('template_byg_c1');
   });
 
   // --- Data Management ---
@@ -233,7 +232,7 @@ describe('Repository Contract', () => {
     const exported = repo.exportAllData();
     const data: StorageData = JSON.parse(exported);
 
-    expect(data.version).toBe(1);
+    expect(data.version).toBe(2);
     expect(data.shiftTypes.length).toBeGreaterThan(0);
     expect(data.templates.length).toBeGreaterThan(0);
     expect(data.plannedDays['2026-04-08']).toBeDefined();
@@ -295,7 +294,7 @@ describe('Serialization Round-Trip', () => {
     const exported = repo.exportAllData();
     const imported: StorageData = JSON.parse(exported);
 
-    expect(imported.version).toBe(1);
+    expect(imported.version).toBe(2);
     expect(imported.plannedDays['2026-04-08']?.shiftCode).toBe('0715');
     expect(imported.settings.theme).toBe('dark');
     expect(imported.templates.length).toBe(DEFAULT_TEMPLATES.length);
@@ -362,7 +361,7 @@ describe('Corrupt Data Recovery', () => {
       result = fallback;
     }
 
-    expect(result.weekStartsOnMonday).toBe(true);
+    expect(result.activeTemplateId).toBe('template_byg_a1');
     expect(result.theme).toBe('light');
   });
 
@@ -372,8 +371,7 @@ describe('Corrupt Data Recovery', () => {
     const settings: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
 
     expect(settings.theme).toBe('dark');
-    expect(settings.weekStartsOnMonday).toBe(true);
-    expect(settings.onboardingDone).toBe(false);
+    expect(settings.activeTemplateId).toBe('template_byg_a1');
   });
 
   test('empty planned days object is valid', () => {

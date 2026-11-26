@@ -68,11 +68,14 @@
       ],
       "featureList": [
         "Döngüsel vardiya şablonlarından otomatik aylık plan oluşturma",
+        "Hazır 24/48 nöbet, 12/24, 5+2 ve 6+1 şablonları; 24 saatlik vardiya",
         "Kendi vardiya döngünüzü tanımlama",
         "Aylık takvim görünümü: sabah, öğle, gece ve izin günleri",
         "Tek gün düzenleme: vardiya değiştirme, o güne özel saat, not ve günü koruma",
         "Vardiya saatlerini özelleştirme",
         "Fazla mesai ve eksik saat takibi ile aylık mesai özeti",
+        "Fazla mesai oranı, ücret karşılığı saat ve isteğe bağlı yaklaşık tutar",
+        "Görev / bölüm takibi ve görev geçmişi",
         "Aylık notlar",
         "CSV dışa aktarma (Excel'de açılabilir)",
         "Açık ve koyu tema",
@@ -97,7 +100,7 @@
       "about": {
         "@id": "https://muhammedesatdemir.github.io/vardiya_plani/#app"
       },
-      "dateModified": "2026-11-19"
+      "dateModified": "2026-11-26"
     },
     {
       "@type": "FAQPage",
@@ -133,7 +136,7 @@
           "name": "24/48 veya 12/24 gibi nöbet düzenlerini kurabilir miyim?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Hazır 24/48 veya 12/24 şablonu yoktur. Şablon oluşturucuyla gün bazlı kendi döngünüzü (örneğin 1 gün nöbet, 2 gün izin) tanımlayabilir ve uygulamanın bu döngüyü seçtiğiniz aylara otomatik işlemesini sağlayabilirsiniz. Vardiya saatleri düzenlenebilir; ancak başlangıç ve bitiş saati aynı olamadığı için 24 saatlik tek bir vardiya şu an tanımlanamaz."
+            "text": "Evet. Uygulamada hazır 24/48 Nöbet (1 gün 24 saatlik nöbet, 2 gün izin), 12/24 Gündüz-Gece (gündüz 12 saat, gece 12 saat, izin), 5+2 Ofis ve 6+1 Sanayi şablonları bulunur. Farklı bir düzen için şablon oluşturucuyla gün bazlı kendi döngünüzü tanımlayabilirsiniz. Başlangıç ve bitiş saati aynı girilen vardiya 24 saatlik sayılır (örneğin 08:00–08:00 nöbet)."
           }
         },
         {
@@ -141,7 +144,7 @@
           "name": "Fazla mesai ve eksik saatler nasıl takip edilir?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Gün detayında o güne ait fazla mesai ve eksik süreyi saat ve dakika olarak girersiniz. Mesai Özeti ekranı seçtiğiniz ayın toplam fazla mesai ve eksik saatini ayrı ayrı gösterir. Uygulama ücret veya net mesai hesabı yapmaz ve fazla mesaiyi eksik saatle mahsup etmez."
+            "text": "Gün detayında o güne ait fazla mesai ve eksik süreyi saat ve dakika olarak girer, fazla mesai için oranı (%150, %200 veya başka bir oran) seçersiniz. Mesai Özeti; seçtiğiniz ayın fazla mesaisini oranlara göre, ücret karşılığı saati (örneğin 8 saat %150 ve 4 saat %200 = 20 saat), resmî tatilde çalıştığınız gün sayısını ve eksik saati gösterir. İsterseniz net maaşınızı girerek yaklaşık tutarı da görebilirsiniz; uygulama vergi hesaplamadığı için bu tutar bordronuzdan biraz farklı çıkabilir. Fazla mesai eksik saatle mahsup edilmez."
           }
         },
         {
@@ -157,7 +160,7 @@
           "name": "Planımı Excel'e aktarabilir miyim?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Evet. Ayarlar'daki 'Verileri Dışa Aktar' seçeneği planınızı CSV dosyası olarak hazırlar; açılan pencerede 'Paylaş'a dokunarak WhatsApp, e-posta gibi uygulamalara gönderebilirsiniz. Excel'de Veri → Metinden/CSV'den yoluyla açabilir, ayırıcı olarak virgülü seçebilirsiniz. Dosyada tarih, gün, vardiya, vardiyanın varsayılan başlangıç ve bitiş saati (güne özel saatler dahil değildir), not ve korumalı bilgisi bulunur."
+            "text": "Evet. Ayarlar'daki 'Verileri Dışa Aktar' seçeneği planınızı CSV dosyası olarak hazırlar; açılan pencerede 'Paylaş'a dokunarak WhatsApp, e-posta gibi uygulamalara gönderebilirsiniz. Dosyada ayırıcı olarak Türkçe Excel'in beklediği noktalı virgül kullanılır; dosya tek sütunda açılırsa Excel'de Veri → Metinden/CSV'den yoluyla açıp ayırıcı olarak noktalı virgülü seçebilirsiniz. Dosyada tarih, gün, vardiya, başlangıç ve bitiş saati (güne özel saatler dahil), fazla mesai, mesai oranı, eksik saat, görev, not ve korumalı bilgisi bulunur. Maaş ve tutar bilgisi dosyaya yazılmaz."
           }
         },
         {
@@ -165,7 +168,7 @@
           "name": "Resmi tatiller takvimde gösteriliyor mu?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Takvimde Türkiye resmi tatilleri işaretlenir, ancak şu an yalnızca 2026 yılı verisi bulunur. Sonraki yılların eklenmesi planlanmaktadır. Tatiller yalnızca gösterim amaçlıdır ve vardiya planını etkilemez."
+            "text": "Takvimde 2026 ve 2027 yılı Türkiye resmî tatilleri ve arife günleri işaretlenir. Tatiller vardiya planınızı değiştirmez; Mesai Özeti resmî tatilde çalıştığınız günleri (arifeler hariç) ayrıca sayar."
           }
         },
         {
@@ -178,10 +181,18 @@
         },
         {
           "@type": "Question",
+          "name": "Hangi gün hangi bölümde çalıştığımı kaydedebilir miyim?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Ayarlar → Görev / Bölümlerim'den çalıştığınız bölümleri (örneğin Singer, Reçme, Mutfak) ekler ve genelde çalıştığınız bölümü seçersiniz. Farklı bir yerde çalıştığınız günleri gün detayından işaretlemeniz yeterlidir. Görev Geçmişi ekranı seçtiğiniz bölümde çalıştığınız günleri listeler ve paylaşmanızı sağlar."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Planı yeniden oluşturduğumda elle değiştirdiğim günler bozulur mu?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Plan oluştururken 'Özel ayarladığım günleri koru' seçeneği varsayılan olarak açıktır; elle değiştirdiğiniz veya 'Bu Günü Koru' ile kilitlediğiniz günler atlanır."
+            "text": "Plan oluştururken 'Özel ayarladığım günleri koru' seçeneği varsayılan olarak açıktır; elle değiştirdiğiniz veya 'Bu Günü Koru' ile kilitlediğiniz günler atlanır. Notlarınız, fazla mesai, eksik saat ve görev kayıtlarınız bu seçenek kapalı olsa bile korunur; yalnızca vardiya değişir."
           }
         }
       ]
@@ -273,12 +284,12 @@
         <p>Plan oluşturmaktan mesai takibine, tek uygulamada ve sade bir arayüzle.</p>
       </div>
       <div class="bento">
-      <article class="card glass reveal wide"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-repeat"/></svg></span><h3>Döngüyü tanımlayın, ayı otomatik doldurun</h3><p>4 hazır sabah-öğle-gece-izin şablonu (8 günlük) ya da kendi döngünüz. Bu ay, 3 ay, 6 ay veya yıl sonuna kadar; ay başından ya da bugünden başlayarak.</p><div class="mini" aria-hidden="true"><i class="x">Off</i><i class="x">Off</i><i class="s">S</i><i class="s">S</i><i class="o">Ö</i><i class="o">Ö</i><i class="g">G</i><i class="g">G</i></div></article>
+      <article class="card glass reveal wide"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-repeat"/></svg></span><h3>Döngüyü tanımlayın, ayı otomatik doldurun</h3><p>Hazır şablonlar (sabah-öğle-gece-izin, 24/48 nöbet, 12/24, 5+2, 6+1) ya da kendi döngünüz. Bu ay, 3 ay, 6 ay veya yıl sonuna kadar; ay başından, bugünden ya da hafta başından başlayarak.</p><div class="mini" aria-hidden="true"><i class="x">Off</i><i class="x">Off</i><i class="s">S</i><i class="s">S</i><i class="o">Ö</i><i class="o">Ö</i><i class="g">G</i><i class="g">G</i></div></article>
       <article class="card glass reveal mid"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-home"/></svg></span><h3>Akıllı ana ekran</h3><p>Bugünün vardiyası, sıradaki vardiya, 7 günlük önizleme, çalışma serinizin uzunluğu ve yakın bir izin varsa kalan gün.</p></article>
-      <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-calendar"/></svg></span><h3>Aylık takvim</h3><p>Sabah, öğle, gece ve izin günleri renklerle ayrışır. Notlu ve korumalı günler ile 2026 resmî tatilleri işaretlenir.</p></article>
-      <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-edit"/></svg></span><h3>Tek gün düzenleme</h3><p>Vardiyayı değiştirin, o güne özel saat girin, not ekleyin. “Bu Günü Koru” ile günü plan yenilemelerinden koruyun.</p></article>
-      <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-clock"/></svg></span><h3>Vardiya saatleri</h3><p>Sabah, öğle ve gece vardiyalarının saatlerini kurumunuza göre ayarlayın; tüm planlarda geçerli olsun.</p></article>
-      <article class="card glass reveal half"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-chart"/></svg></span><h3>Fazla mesai ve eksik saat takibi</h3><p>Gün detayında saat ve dakika olarak girin; Mesai Özeti ayın toplamlarını ayrı ayrı gösterir ve mesaj olarak paylaşmanızı sağlar.</p></article>
+      <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-calendar"/></svg></span><h3>Aylık takvim</h3><p>Sabah, öğle, gece ve izin günleri renklerle ayrışır. Notlu ve korumalı günler ile resmî tatiller işaretlenir.</p></article>
+      <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-edit"/></svg></span><h3>Tek gün düzenleme</h3><p>Vardiyayı değiştirin, o güne özel saat, not ve çalıştığınız bölümü girin. “Bu Günü Koru” ile günü plan yenilemelerinden koruyun.</p></article>
+      <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-clock"/></svg></span><h3>Vardiya saatleri</h3><p>Vardiyalarınızın saatlerini kurumunuza göre ayarlayın (24 saatlik nöbet dahil); tüm planlarda geçerli olsun.</p></article>
+      <article class="card glass reveal half"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-chart"/></svg></span><h3>Fazla mesai ve eksik saat takibi</h3><p>Gün detayında saat, dakika ve oranı (%150, %200…) girin; Mesai Özeti ücret karşılığı saati ve resmî tatilde çalıştığınız günleri gösterir, mesaj olarak paylaşmanızı sağlar.</p></article>
       <article class="card glass reveal half"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-lock"/></svg></span><h3>Gizlilik ve çevrimdışı</h3><p>Hesap, bulut ve reklam yok. Planınız, notlarınız ve mesai kayıtlarınız yalnızca telefonunuzda saklanır.</p></article>
       <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-note"/></svg></span><h3>Aylık notlar</h3><p>Ayın tüm gün notlarını tek listede görün ve paylaşın.</p></article>
       <article class="card glass reveal third"><span class="ico"><svg class="icon"  aria-hidden="true"><use href="#i-download"/></svg></span><h3>CSV dışa aktarma</h3><p>Planınızı CSV olarak dışa aktarın; Excel'de açın, WhatsApp veya e-postayla paylaşın.</p></article>
@@ -310,7 +321,7 @@
         <span class="eyebrow">Hazır planlar ve özel döngüler</span>
         <h3>Birkaç dokunuşla ayınızı oluşturun</h3>
         <p>Bir şablon seçin, dönemi belirleyin ve oluşturun. Düzeniniz farklıysa gün gün kendi döngünüzü tasarlayın; uygulama onu sürekli tekrar eder.</p>
-        <ul class="ticks"><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Bu ay, 3 ay, 6 ay veya yıl sonuna kadar planlayın</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Ay başından ya da bugünden başlayın</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Elle ayarladığınız günleri koruyun</span></li></ul>
+        <ul class="ticks"><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Bu ay, 3 ay, 6 ay veya yıl sonuna kadar planlayın</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Ay başından, bugünden ya da hafta başından başlayın</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Elle ayarladığınız günleri koruyun</span></li></ul>
       </div>
       <div class="media"><div class="duo"><div class="phone a"><i class="cam"></i><div class="screen"><img src="assets/s-plans.webp" width="480" height="1150" alt="Ay Oluştur ekranı: şablon, dönem ve başlangıç noktası seçimi" loading="lazy" decoding="async"></div><i class="glare"></i></div><div class="phone b"><i class="cam"></i><div class="screen"><img src="assets/s-template.webp" width="480" height="1150" alt="Şablon Düzenle ekranı: 8 günlük vardiya döngüsü tasarımı" loading="lazy" decoding="async"></div><i class="glare"></i></div></div></div>
     </div>
@@ -330,7 +341,7 @@
         <span class="eyebrow">Mesai takibi</span>
         <h3>Fazla mesai ve eksik saatlerinizi kaydedin</h3>
         <p>Her gün için fazla mesai ve eksik süreyi saat ve dakika olarak girin. Mesai Özeti seçtiğiniz ayın toplamlarını ayrı ayrı gösterir.</p>
-        <ul class="ticks"><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Fazla mesai ve eksik saat ayrı toplanır</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Ay seçerek geçmiş ayları görün</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Özeti tek dokunuşla paylaşın</span></li></ul>
+        <ul class="ticks"><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Oranlara göre ücret karşılığı saat; eksik saat ayrı toplanır</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Ay seçerek geçmiş ayları görün</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Özeti tek dokunuşla paylaşın</span></li></ul>
       </div>
       <div class="media"><div class="solo"><div class="phone "><i class="cam"></i><div class="screen"><img src="assets/s-mesai.webp" width="480" height="1150" alt="Mayıs 2026 Mesai Özeti: toplam fazla mesai ve toplam eksik saat, paylaş butonu" loading="lazy" decoding="async"></div><i class="glare"></i></div></div></div>
     </div>
@@ -339,7 +350,7 @@
       <div class="txt">
         <span class="eyebrow">Sizin düzeniniz</span>
         <h3>Kurumunuza uygun saatler, göz yormayan temalar</h3>
-        <p>Sabah, öğle ve gece vardiyalarının saatlerini bir kez ayarlayın, tüm planlarda otomatik kullanılsın. Açık ve koyu tema arasında geçiş yapın.</p>
+        <p>Vardiyalarınızın saatlerini bir kez ayarlayın, tüm planlarda otomatik kullanılsın. Açık ve koyu tema arasında geçiş yapın.</p>
         <ul class="ticks"><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Vardiya saatlerini tek seferde güncelleyin</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>İstediğiniz zaman varsayılana dönün</span></li><li><svg class="icon"  aria-hidden="true"><use href="#i-check"/></svg><span>Gece kullanımına uygun koyu tema</span></li></ul>
       </div>
       <div class="media"><div class="duo"><div class="phone a"><i class="cam"></i><div class="screen"><img src="assets/s-saatler.webp" width="480" height="1150" alt="Vardiya Saatleri ekranı: sabah vardiyası için başlangıç ve bitiş saati düzenleme" loading="lazy" decoding="async"></div><i class="glare"></i></div><div class="phone b"><i class="cam"></i><div class="screen"><img src="assets/s-dark.webp" width="480" height="1150" alt="Koyu temada aylık takvim ekranı" loading="lazy" decoding="async"></div><i class="glare"></i></div></div></div>
@@ -398,11 +409,11 @@
         </details>
         <details class="glass reveal">
           <summary>24/48 veya 12/24 gibi nöbet düzenlerini kurabilir miyim?</summary>
-          <p>Hazır 24/48 veya 12/24 şablonu yoktur. Şablon oluşturucuyla gün bazlı kendi döngünüzü (örneğin 1 gün nöbet, 2 gün izin) tanımlayabilir ve uygulamanın bu döngüyü seçtiğiniz aylara otomatik işlemesini sağlayabilirsiniz. Vardiya saatleri düzenlenebilir; ancak başlangıç ve bitiş saati aynı olamadığı için 24 saatlik tek bir vardiya şu an tanımlanamaz.</p>
+          <p>Evet. Uygulamada hazır 24/48 Nöbet (1 gün 24 saatlik nöbet, 2 gün izin), 12/24 Gündüz-Gece (gündüz 12 saat, gece 12 saat, izin), 5+2 Ofis ve 6+1 Sanayi şablonları bulunur. Farklı bir düzen için şablon oluşturucuyla gün bazlı kendi döngünüzü tanımlayabilirsiniz. Başlangıç ve bitiş saati aynı girilen vardiya 24 saatlik sayılır (örneğin 08:00–08:00 nöbet).</p>
         </details>
         <details class="glass reveal">
           <summary>Fazla mesai ve eksik saatler nasıl takip edilir?</summary>
-          <p>Gün detayında o güne ait fazla mesai ve eksik süreyi saat ve dakika olarak girersiniz. Mesai Özeti ekranı seçtiğiniz ayın toplam fazla mesai ve eksik saatini ayrı ayrı gösterir. Uygulama ücret veya net mesai hesabı yapmaz ve fazla mesaiyi eksik saatle mahsup etmez.</p>
+          <p>Gün detayında o güne ait fazla mesai ve eksik süreyi saat ve dakika olarak girer, fazla mesai için oranı (%150, %200 veya başka bir oran) seçersiniz. Mesai Özeti; seçtiğiniz ayın fazla mesaisini oranlara göre, ücret karşılığı saati (örneğin 8 saat %150 ve 4 saat %200 = 20 saat), resmî tatilde çalıştığınız gün sayısını ve eksik saati gösterir. İsterseniz net maaşınızı girerek yaklaşık tutarı da görebilirsiniz; uygulama vergi hesaplamadığı için bu tutar bordronuzdan biraz farklı çıkabilir. Fazla mesai eksik saatle mahsup edilmez.</p>
         </details>
         <details class="glass reveal">
           <summary>Verilerim nerede saklanıyor?</summary>
@@ -410,19 +421,23 @@
         </details>
         <details class="glass reveal">
           <summary>Planımı Excel'e aktarabilir miyim?</summary>
-          <p>Evet. Ayarlar'daki 'Verileri Dışa Aktar' seçeneği planınızı CSV dosyası olarak hazırlar; açılan pencerede 'Paylaş'a dokunarak WhatsApp, e-posta gibi uygulamalara gönderebilirsiniz. Excel'de Veri → Metinden/CSV'den yoluyla açabilir, ayırıcı olarak virgülü seçebilirsiniz. Dosyada tarih, gün, vardiya, vardiyanın varsayılan başlangıç ve bitiş saati (güne özel saatler dahil değildir), not ve korumalı bilgisi bulunur.</p>
+          <p>Evet. Ayarlar'daki 'Verileri Dışa Aktar' seçeneği planınızı CSV dosyası olarak hazırlar; açılan pencerede 'Paylaş'a dokunarak WhatsApp, e-posta gibi uygulamalara gönderebilirsiniz. Dosyada ayırıcı olarak Türkçe Excel'in beklediği noktalı virgül kullanılır; dosya tek sütunda açılırsa Excel'de Veri → Metinden/CSV'den yoluyla açıp ayırıcı olarak noktalı virgülü seçebilirsiniz. Dosyada tarih, gün, vardiya, başlangıç ve bitiş saati (güne özel saatler dahil), fazla mesai, mesai oranı, eksik saat, görev, not ve korumalı bilgisi bulunur. Maaş ve tutar bilgisi dosyaya yazılmaz.</p>
         </details>
         <details class="glass reveal">
           <summary>Resmi tatiller takvimde gösteriliyor mu?</summary>
-          <p>Takvimde Türkiye resmi tatilleri işaretlenir, ancak şu an yalnızca 2026 yılı verisi bulunur. Sonraki yılların eklenmesi planlanmaktadır. Tatiller yalnızca gösterim amaçlıdır ve vardiya planını etkilemez.</p>
+          <p>Takvimde 2026 ve 2027 yılı Türkiye resmî tatilleri ve arife günleri işaretlenir. Tatiller vardiya planınızı değiştirmez; Mesai Özeti resmî tatilde çalıştığınız günleri (arifeler hariç) ayrıca sayar.</p>
         </details>
         <details class="glass reveal">
           <summary>iPhone sürümü var mı?</summary>
           <p>Uygulama şu anda Google Play üzerinden yalnızca Android için sunulmaktadır.</p>
         </details>
         <details class="glass reveal">
+          <summary>Hangi gün hangi bölümde çalıştığımı kaydedebilir miyim?</summary>
+          <p>Evet. Ayarlar → Görev / Bölümlerim'den çalıştığınız bölümleri (örneğin Singer, Reçme, Mutfak) ekler ve genelde çalıştığınız bölümü seçersiniz. Farklı bir yerde çalıştığınız günleri gün detayından işaretlemeniz yeterlidir. Görev Geçmişi ekranı seçtiğiniz bölümde çalıştığınız günleri listeler ve paylaşmanızı sağlar.</p>
+        </details>
+        <details class="glass reveal">
           <summary>Planı yeniden oluşturduğumda elle değiştirdiğim günler bozulur mu?</summary>
-          <p>Plan oluştururken 'Özel ayarladığım günleri koru' seçeneği varsayılan olarak açıktır; elle değiştirdiğiniz veya 'Bu Günü Koru' ile kilitlediğiniz günler atlanır.</p>
+          <p>Plan oluştururken 'Özel ayarladığım günleri koru' seçeneği varsayılan olarak açıktır; elle değiştirdiğiniz veya 'Bu Günü Koru' ile kilitlediğiniz günler atlanır. Notlarınız, fazla mesai, eksik saat ve görev kayıtlarınız bu seçenek kapalı olsa bile korunur; yalnızca vardiya değişir.</p>
         </details>
       </div>
     </div>
@@ -434,19 +449,19 @@
       <div class="sec-head">
         <span class="eyebrow">Gizlilik</span>
         <h2 id="gz-h">Gizlilik <span class="grad">Politikası</span></h2>
-        <p>Vardiya Planı (Android) · Geliştirici: Demrivo · Yürürlük tarihi: 19 Kasım 2026</p>
+        <p>Vardiya Planı (Android) · Geliştirici: Demrivo · Yürürlük tarihi: 26 Kasım 2026</p>
       </div>
-      <div class="summary glass reveal"><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><p><strong>Kısaca:</strong> Vardiya Planı sizden kişisel veri toplamaz. Planınız, notlarınız ve mesai kayıtlarınız yalnızca telefonunuzda saklanır; hiçbir sunucuya gönderilmez. Uygulamada hesap, reklam, analiz veya takip aracı yoktur.</p></div>
+      <div class="summary glass reveal"><span class="ico"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><p><strong>Kısaca:</strong> Vardiya Planı sizden kişisel veri toplamaz. Planınız, notlarınız, mesai ve görev kayıtlarınız ve (girerseniz) maaş bilginiz yalnızca telefonunuzda saklanır; hiçbir sunucuya gönderilmez. Uygulamada hesap, reklam, analiz veya takip aracı yoktur.</p></div>
       <div class="policy">
         <article class="glass reveal"><h3>1. Toplanan veriler</h3><p>Geliştirici olarak Demrivo, uygulama üzerinden hiçbir kişisel veri toplamaz, almaz veya işlemez. Uygulama giriş veya üyelik istemez.</p></article>
-        <article class="glass reveal"><h3>2. Cihazınızda saklanan veriler</h3><p>Uygulamayı kullanırken girdiğiniz bilgiler (vardiya planı, şablonlar, vardiya saatleri, günlük notlar, fazla mesai ve eksik saat kayıtları, tema tercihi) telefonunuzda, uygulamaya ait özel bir dosyada saklanır. Bu veriler geliştiriciye veya üçüncü taraflara iletilmez.</p></article>
-        <article class="glass reveal"><h3>3. Ağ bağlantısı</h3><p>Uygulama çalışmak için internet bağlantısına ihtiyaç duymaz ve verilerinizi ağ üzerinden göndermez. Android uygulama paketinde; internet, titreşim, ekran üstü gösterim ve (eski Android sürümlerinde) depolama gibi, kullanılan altyapıdan kaynaklanan standart izinler listelenmiş olabilir. Uygulama bu izinleri kişisel verilerinizi iletmek için kullanmaz.</p></article>
-        <article class="glass reveal"><h3>4. Paylaşım ve dışa aktarma</h3><p>Planınızı CSV dosyası olarak dışa aktarmak, Mesai Özeti'ni veya Aylık Notlar'ı paylaşmak <strong>yalnızca sizin başlattığınız</strong> işlemlerdir. Bu durumda içerik, Android'in paylaşım menüsünde sizin seçtiğiniz uygulamaya (ör. WhatsApp, e-posta) verilir. Paylaştığınız içeriğin sonrasında nasıl işleneceği seçtiğiniz uygulamanın politikasına bağlıdır.</p></article>
+        <article class="glass reveal"><h3>2. Cihazınızda saklanan veriler</h3><p>Uygulamayı kullanırken girdiğiniz bilgiler (vardiya planı, şablonlar, vardiya saatleri, günlük notlar, fazla mesai ve eksik saat kayıtları, mesai oranları, görev / bölüm kayıtları, isteğe bağlı olarak girdiğiniz maaş veya saat ücreti, tema tercihi) telefonunuzda, uygulamaya ait özel bir dosyada saklanır. Bu veriler geliştiriciye veya üçüncü taraflara iletilmez.</p></article>
+        <article class="glass reveal"><h3>3. Ağ bağlantısı</h3><p>Uygulama çalışmak için internet bağlantısına ihtiyaç duymaz ve verilerinizi ağ üzerinden göndermez. Android uygulama paketinde, kullanılan altyapıdan kaynaklanan standart internet izni listelenmiş olabilir. Uygulama bu izni kişisel verilerinizi iletmek için kullanmaz. Titreşim, ekran üstü gösterim ve depolama izinleri uygulama paketinden kaldırılmıştır.</p></article>
+        <article class="glass reveal"><h3>4. Paylaşım ve dışa aktarma</h3><p>Planınızı CSV dosyası olarak dışa aktarmak, Mesai Özeti'ni, Aylık Notlar'ı veya Görev Geçmişi'ni paylaşmak <strong>yalnızca sizin başlattığınız</strong> işlemlerdir. Mesai Özeti'ni paylaşırken tutar bilgisi yalnızca siz onaylarsanız eklenir; CSV dosyasına maaş ve tutar bilgisi yazılmaz. Bu durumda içerik, Android'in paylaşım menüsünde sizin seçtiğiniz uygulamaya (ör. WhatsApp, e-posta) verilir. Paylaştığınız içeriğin sonrasında nasıl işleneceği seçtiğiniz uygulamanın politikasına bağlıdır.</p></article>
         <article class="glass reveal"><h3>5. İzinler</h3><p>Uygulama; konum, kişiler, kamera, mikrofon veya takvim gibi kişisel verilere erişim istemez.</p></article>
         <article class="glass reveal"><h3>6. Yedekleme</h3><p>Android'in cihaz yedekleme özelliği açıksa, işletim sistemi uygulama verilerini sizin Google hesabınıza yedekleyebilir. Bu yedekleme Android ve Google tarafından, sizin hesabınız kapsamında yönetilir; geliştirici bu yedeğe erişemez. Yedeklemeyi cihaz ayarlarınızdan kapatabilirsiniz.</p></article>
         <article class="glass reveal"><h3>7. Üçüncü taraf hizmetler</h3><p>Uygulama reklam, analiz, çökme raporlama veya takip hizmeti içermez. Uygulamanın Google Play üzerinden indirilmesi ve güncellenmesi sırasında Google'ın kendi gizlilik politikası geçerlidir.</p></article>
         <article class="glass reveal"><h3>8. Çocukların gizliliği</h3><p>Uygulama çocuklara yönelik değildir ve herhangi bir kişiden, çocuklar dahil, kişisel veri toplamaz.</p></article>
-        <article class="glass reveal"><h3>9. Verilerin silinmesi</h3><p>Verilerinizi dilediğiniz zaman Ayarlar → "Tüm Verileri Sil" ile silebilir veya uygulamayı kaldırarak cihazdan tamamen temizleyebilirsiniz. Daha önce dışa aktardığınız CSV dosyaları ve başka uygulamalara gönderdiğiniz içerikler "Tüm Verileri Sil" ile silinmez; uygulamanın geçici dosyaları (önbellek) uygulamayı kaldırdığınızda temizlenir. Geliştiricide silinecek bir veriniz bulunmamaktadır.</p></article>
+        <article class="glass reveal"><h3>9. Verilerin silinmesi</h3><p>Verilerinizi dilediğiniz zaman Ayarlar → "Tüm Verileri Sil" ile silebilir veya uygulamayı kaldırarak cihazdan tamamen temizleyebilirsiniz. Uygulama, paylaşım için hazırladığı CSV dosyasının geçici kopyasını paylaşımdan sonra ve "Tüm Verileri Sil" sırasında siler. Başka uygulamalara gönderdiğiniz veya kaydettiğiniz kopyalar silinmez. Geliştiricide silinecek bir veriniz bulunmamaktadır.</p></article>
         <article class="glass reveal"><h3>10. Değişiklikler</h3><p>Bu politika güncellenirse yeni sürüm bu sayfada yayımlanır ve yürürlük tarihi değiştirilir.</p></article>
         <article class="glass reveal"><h3>11. İletişim</h3><p>Sorularınız ve veri talepleriniz için: <a href="mailto:support.demrivo@gmail.com">support.demrivo@gmail.com</a>. Ayrıca Google Play'deki <a href="https://play.google.com/store/apps/details?id=com.demrivo.vardiyaplani" rel="noopener">Vardiya Planı sayfasında</a> yer alan geliştirici iletişim bilgilerini de kullanabilirsiniz.</p></article>
       </div>

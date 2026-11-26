@@ -2,7 +2,7 @@
  * Shift Times Screen (Vardiya Saatleri)
  *
  * Lets the user customize the default start/end time of working shift types
- * (Sabah, Öğle, Gece). The selection persists to ShiftType in the store and
+ * (Sabah, Öğle, Gece, Nöbet, Mesai…). Start = end means a 24-hour shift. The selection persists to ShiftType in the store and
  * thereby affects every screen that reads shiftType.startTime/endTime —
  * past, present and future planned days alike.
  *
@@ -29,7 +29,7 @@ import { useScheduleStore } from '../src/stores';
 import { useTheme } from '../src/context';
 import { PressableScale, TimeInput } from '../src/components/ui';
 import { DEFAULT_SHIFT_TYPES } from '../src/constants/shifts';
-import { formatHM, isOvernightFromHM, parseHM } from '../src/utils/shiftTime';
+import { formatHM, isFullDayShift, isOvernightFromHM, parseHM } from '../src/utils/shiftTime';
 import type { ShiftType } from '../src/types';
 
 const OFF_CODES = new Set(['OFF', 'OFF1', 'OFF2']);
@@ -68,8 +68,9 @@ export default function ShiftTimesScreen() {
             Vardiya Saatleri
           </Text>
           <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
-            Sabah, öğle ve gece vardiyalarının saatlerini kendine göre düzenle.
-            Bu saatler tüm planlarda otomatik kullanılır.
+            Vardiyalarının saatlerini kendine göre düzenle. Bu saatler tüm
+            planlarda otomatik kullanılır. Başlangıç ve bitişi aynı girersen
+            vardiya 24 saat sayılır.
           </Text>
         </View>
 
@@ -129,6 +130,7 @@ interface ShiftTimeCardProps {
 function ShiftTimeCard({ shift, colors, isDark, onPress }: ShiftTimeCardProps) {
   const tintBg = isDark ? `${shift.color}26` : `${shift.color}1A`;
   const isOvernight = shift.isOvernight;
+  const isFullDay = isFullDayShift(shift.startTime, shift.endTime);
 
   return (
     <PressableScale
@@ -164,7 +166,7 @@ function ShiftTimeCard({ shift, colors, isDark, onPress }: ShiftTimeCardProps) {
               ]}
             >
               <Text style={[styles.overnightChipText, { color: shift.color }]}>
-                Gece geçer
+                {isFullDay ? '24 saat' : 'Gece geçer'}
               </Text>
             </View>
           )}
@@ -316,10 +318,8 @@ function ShiftTimeEditor({ shift, onClose, onSave }: ShiftTimeEditorProps) {
       setError('Saatleri 00–23, dakikaları 00–59 aralığında girin.');
       return;
     }
-    if (startStr === endStr) {
-      setError('Başlangıç ve bitiş aynı olamaz.');
-      return;
-    }
+    // Başlangıç = bitiş → 24 saatlik vardiya (ör. 08:00–08:00 nöbet). Bitiş
+    // ertesi güne düşer; isOvernightFromHM bu durumda true döner.
 
     const overnight = isOvernightFromHM(startStr, endStr);
     const updated: ShiftType = {

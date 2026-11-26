@@ -128,3 +128,29 @@ export function isOvernightFromHM(startTime: string, endTime: string): boolean {
   const endMin = end.hours * 60 + end.minutes;
   return endMin <= startMin;
 }
+
+/**
+ * Başlangıç ve bitiş aynıysa (ör. 08:00–08:00) vardiya 24 saattir; bitiş
+ * ertesi güne düşer (isOvernightFromHM de bu durumda true döner).
+ */
+export function isFullDayShift(startTime: string | null, endTime: string | null): boolean {
+  if (!startTime || !endTime) return false;
+  const start = parseHM(startTime);
+  const end = parseHM(endTime);
+  if (!start || !end) return false;
+  return start.hours === end.hours && start.minutes === end.minutes;
+}
+
+/**
+ * Vardiya süresi (dakika). Gece geçen vardiyada bitiş ertesi gün sayılır;
+ * başlangıç = bitiş ise 24 saat (1440 dk). Geçersiz girişte 0.
+ */
+export function getShiftDurationMinutes(startTime: string | null, endTime: string | null): number {
+  if (!startTime || !endTime) return 0;
+  const start = parseHM(startTime);
+  const end = parseHM(endTime);
+  if (!start || !end) return 0;
+  const startMin = start.hours * 60 + start.minutes;
+  const endMin = end.hours * 60 + end.minutes;
+  return endMin > startMin ? endMin - startMin : endMin + 1440 - startMin;
+}

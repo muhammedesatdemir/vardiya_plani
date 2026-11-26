@@ -98,7 +98,7 @@ function NavigationContent() {
         <Stack.Screen
           name="revise"
           options={{
-            title: 'Revize Et',
+            title: 'Toplu Değiştir',
             presentation: 'modal',
           }}
         />
@@ -118,6 +118,24 @@ function NavigationContent() {
           name="shift-times"
           options={{
             title: 'Vardiya Saatleri',
+          }}
+        />
+        <Stack.Screen
+          name="overtime-settings"
+          options={{
+            title: 'Mesai Hesabı',
+          }}
+        />
+        <Stack.Screen
+          name="positions"
+          options={{
+            title: 'Görev / Bölümlerim',
+          }}
+        />
+        <Stack.Screen
+          name="position-history"
+          options={{
+            title: 'Görev Geçmişi',
           }}
         />
       </Stack>

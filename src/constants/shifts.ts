@@ -5,11 +5,15 @@
  * Users can customize these in settings.
  */
 
-import type { ShiftType, ProgramTemplate } from '../types';
+import type { ShiftType, ProgramTemplate, AppSettings } from '../types';
 
 // ============================================
 // DEFAULT SHIFT TYPES
 // ============================================
+
+/** Veri sürümü 2 (v1.1) ile eklenen varsayılanların kimlikleri. */
+export const V2_SHIFT_TYPE_IDS = ['shift_2424', 'shift_0820', 'shift_2008', 'shift_0830'];
+export const V2_TEMPLATE_IDS = ['template_2448', 'template_1224', 'template_5_2', 'template_6_1'];
 
 // Legacy color values — used by the migration in fileRepository to upgrade
 // users who installed before the palette was tightened (sabah was too light
@@ -63,6 +67,56 @@ export const DEFAULT_SHIFT_TYPES: ShiftType[] = [
     startTime: null,
     endTime: null,
     isWorking: false,
+    isOvernight: false,
+    isEditable: true,
+  },
+  // v1.1 (veri sürümü 2) ile eklenen vardiya tipleri. Mevcut kullanıcılara
+  // fileRepository yüklenirken migrations.ts aracılığıyla bir kez eklenir.
+  {
+    id: 'shift_2424',
+    code: '2424',
+    name: 'Nöbet',
+    shortName: 'N',
+    color: '#7C3AED', // violet-600
+    startTime: '08:00',
+    endTime: '08:00', // başlangıç = bitiş → 24 saatlik nöbet, ertesi gün biter
+    isWorking: true,
+    isOvernight: true,
+    isEditable: true,
+  },
+  {
+    id: 'shift_0820',
+    code: '0820',
+    name: 'Gündüz 12s',
+    shortName: 'Gü',
+    color: '#0D9488', // teal-600
+    startTime: '08:00',
+    endTime: '20:00',
+    isWorking: true,
+    isOvernight: false,
+    isEditable: true,
+  },
+  {
+    id: 'shift_2008',
+    code: '2008',
+    name: 'Gece 12s',
+    shortName: 'Ge',
+    color: '#4338CA', // indigo-700
+    startTime: '20:00',
+    endTime: '08:00',
+    isWorking: true,
+    isOvernight: true,
+    isEditable: true,
+  },
+  {
+    id: 'shift_0830',
+    code: '0830',
+    name: 'Mesai',
+    shortName: 'M',
+    color: '#0284C7', // sky-600
+    startTime: '08:30',
+    endTime: '17:30',
+    isWorking: true,
     isOvernight: false,
     isEditable: true,
   },
@@ -130,18 +184,48 @@ export const DEFAULT_TEMPLATES: ProgramTemplate[] = [
     isActive: false,
     isDefault: true,
   },
+  // v1.1 (veri sürümü 2) hazır şablonları
+  {
+    id: 'template_2448',
+    name: '24/48 Nöbet',
+    cycleLength: 3,
+    steps: ['2424', 'OFF1', 'OFF2'],
+    isActive: false,
+    isDefault: true,
+  },
+  {
+    id: 'template_1224',
+    name: '12/24 Gündüz-Gece',
+    cycleLength: 3,
+    steps: ['0820', '2008', 'OFF'],
+    isActive: false,
+    isDefault: true,
+  },
+  {
+    id: 'template_5_2',
+    name: '5+2 Ofis',
+    cycleLength: 7,
+    steps: ['0830', '0830', '0830', '0830', '0830', 'OFF1', 'OFF2'],
+    isActive: false,
+    isDefault: true,
+  },
+  {
+    id: 'template_6_1',
+    name: '6+1 Sanayi',
+    cycleLength: 7,
+    steps: ['0830', '0830', '0830', '0830', '0830', '0830', 'OFF'],
+    isActive: false,
+    isDefault: true,
+  },
 ];
 
 // ============================================
 // DEFAULT SETTINGS
 // ============================================
 
-export const DEFAULT_SETTINGS = {
+export const DEFAULT_SETTINGS: AppSettings = {
   activeTemplateId: 'template_byg_a1',
-  weekStartsOnMonday: true,
-  theme: 'light' as const,
-  showOffVariants: false,
-  onboardingDone: false,
+  theme: 'light',
 };
 
 // ============================================
@@ -173,7 +257,7 @@ export function isWorkingShift(shiftType: ShiftType): boolean {
 }
 
 /**
- * Get OFF codes (for grouping in UI when showOffVariants is false)
+ * Is this one of the OFF codes? (OFF1/OFF2 are shown as a single "Off" in UI)
  */
 export function isOffCode(code: string): boolean {
   return code === 'OFF' || code === 'OFF1' || code === 'OFF2';

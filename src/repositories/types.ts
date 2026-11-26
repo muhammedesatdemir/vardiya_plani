@@ -2,10 +2,11 @@
  * Repository Interface
  *
  * This abstraction layer allows us to swap storage implementations:
- * - V1: MMKV (fast, simple)
+ * - FileRepository: single JSON file via expo-file-system (production)
+ * - MemoryRepository: in-memory (tests)
  * - Future: SQLite if queries become complex
  *
- * The app code uses this interface, not MMKV directly.
+ * The app code uses this interface, not the storage directly.
  */
 
 import type {
@@ -13,6 +14,7 @@ import type {
   ProgramTemplate,
   PlannedDay,
   AppSettings,
+  Position,
 } from '../types';
 
 export interface IScheduleRepository {
@@ -138,6 +140,18 @@ export interface IScheduleRepository {
   setSettings(settings: Partial<AppSettings>): void;
 
   // ============================================
+  // POSITIONS (Görev / Bölüm)
+  // ============================================
+
+  getPositions(): Position[];
+
+  /** Ekle veya güncelle (id ile). */
+  setPosition(position: Position): void;
+
+  /** Yalnızca hiç kullanılmamış görev silinir; kullanılmış olan arşivlenir. */
+  deletePosition(id: string): void;
+
+  // ============================================
   // DATA MANAGEMENT
   // ============================================
 
@@ -165,5 +179,7 @@ export interface StorageData {
   templates: ProgramTemplate[];
   plannedDays: Record<string, PlannedDay>;
   settings: AppSettings;
-  version: number; // For future migrations
+  /** Görev / bölüm listesi (v1.1, veri sürümü 2). Eski dosyalarda yoktur. */
+  positions?: Position[];
+  version: number; // 1: v1.0 · 2: v1.1 (yeni hazır şablonlar, görevler)
 }

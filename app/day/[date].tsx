@@ -18,13 +18,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useScheduleStore } from '../../src/stores';
+import { useScheduleStore, selectActiveTemplate } from '../../src/stores';
+import { isOffCode } from '../../src/constants/shifts';
 import { formatDateTR, parseISODate, isValidISODate } from '../../src/utils/date';
-import { getHolidayName } from '../../src/constants/holidays';
+import { getHolidayName, isFullDayHoliday } from '../../src/constants/holidays';
 import { normalizeCustomTime } from '../../src/utils/shiftTime';
 import { hmToMinutes, minutesToHM } from '../../src/utils/duration';
+import { getDefaultOvertimeRate, isValidRate } from '../../src/utils/overtimePay';
+import { getDefaultPositionAt } from '../../src/utils/positions';
 import { useTheme } from '../../src/context';
-import { TimeInput, normalizeTimeString } from '../../src/components/ui';
+import { TimeInput, normalizeTimeString, RateSelector } from '../../src/components/ui';
 import type { PlannedDay } from '../../src/types';
 
 export default function DayEditScreen() {
@@ -41,6 +44,10 @@ export default function DayEditScreen() {
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
   const setPlannedDay = useScheduleStore((state) => state.setPlannedDay);
   const deleteDay = useScheduleStore((state) => state.deleteDay);
+  const activeTemplate = useScheduleStore(selectActiveTemplate);
+  const settings = useScheduleStore((state) => state.settings);
+  const positions = useScheduleStore((state) => state.positions);
+  const [showAllShifts, setShowAllShifts] = useState(false);
 
   const existingDay = date ? plannedDays[date] : null;
 
@@ -69,15 +76,44 @@ export default function DayEditScreen() {
     existingDay?.shortageMinutes ? String(initialShortage.m) : ''
   );
 
+  // Fazla mesai oranı — günde kayıtlıysa o, yoksa ayardaki varsayılan.
+  // Kaydedilirken her zaman güne yazılır; böylece varsayılan sonradan
+  // değişse de geçmiş günlerin oranı değişmez.
+  const defaultRate = getDefaultOvertimeRate(settings);
+  // Görev: yalnızca istisna günler kaydedilir; boşsa o tarihteki varsayılan geçerli.
+  const [positionException, setPositionException] = useState<string | null>(
+    existingDay?.positionId ?? null
+  );
+
+  const savedRate = existingDay?.overtimeRate;
+  const [overtimeRate, setOvertimeRate] = useState<number>(
+    isValidRate(savedRate) ? savedRate : defaultRate
+  );
+
   // Get selected shift type details
   const selectedShiftType = useMemo(() => {
     return shiftTypes.find((st) => st.code === selectedShiftCode) ?? null;
   }, [shiftTypes, selectedShiftCode]);
 
-  // Filter shift types - only show single OFF option
-  const visibleShiftTypes = useMemo(() => {
-    return shiftTypes.filter((st) => !['OFF1', 'OFF2'].includes(st.code));
-  }, [shiftTypes]);
+  // Tek bir "Off" seçeneği gösterilir (OFF1/OFF2 iç varyantlardır).
+  // Liste kısa kalsın diye önce aktif şablondaki vardiyalar + İzin + bu günün
+  // vardiyası gösterilir; diğerleri "Diğer vardiyalar" altında açılır.
+  const { primaryShiftTypes, otherShiftTypes } = useMemo(() => {
+    const all = shiftTypes.filter((st) => !['OFF1', 'OFF2'].includes(st.code));
+    if (!activeTemplate) return { primaryShiftTypes: all, otherShiftTypes: [] };
+    const templateCodes = new Set(activeTemplate.steps);
+    const isPrimary = (code: string) =>
+      isOffCode(code) || templateCodes.has(code) || code === existingDay?.shiftCode;
+    return {
+      primaryShiftTypes: all.filter((st) => isPrimary(st.code)),
+      otherShiftTypes: all.filter((st) => !isPrimary(st.code)),
+    };
+  }, [shiftTypes, activeTemplate, existingDay?.shiftCode]);
+  const selectedIsInOthers = otherShiftTypes.some((st) => st.code === selectedShiftCode);
+  const visibleShiftTypes =
+    showAllShifts || selectedIsInOthers
+      ? [...primaryShiftTypes, ...otherShiftTypes]
+      : primaryShiftTypes;
 
   // Parse date for display
   const dateObj = date ? parseISODate(date) : new Date();
@@ -138,14 +174,11 @@ export default function DayEditScreen() {
     const shiftUnchanged =
       !!existingDay && existingDay.shiftCode === selectedShiftCode;
 
-    // Fazla mesai ve eksik saat sadece çalışma vardiyalarında geçerli; izin
-    // gününde sıfırlanır. 0 dakika kaydedilmez (alan undefined kalır).
-    const overtimeTotal = selectedShiftType?.isWorking
-      ? hmToMinutes(Number(overtimeHours), Number(overtimeMinutesStr))
-      : 0;
-    const shortageTotal = selectedShiftType?.isWorking
-      ? hmToMinutes(Number(shortageHours), Number(shortageMinutesStr))
-      : 0;
+    // Fazla mesai ve eksik saat kişisel kayıttır: vardiya izne dönse bile
+    // silinmez (kullanıcı o gün gerçekten çalışmış olabilir). Kullanıcı
+    // alanı kendisi temizlerse kayıt kalkar. 0 dakika kaydedilmez.
+    const overtimeTotal = hmToMinutes(Number(overtimeHours), Number(overtimeMinutesStr));
+    const shortageTotal = hmToMinutes(Number(shortageHours), Number(shortageMinutesStr));
 
     const newDay: PlannedDay = {
       date,
@@ -160,7 +193,11 @@ export default function DayEditScreen() {
         ? { cycleIndex: existingDay.cycleIndex }
         : {}),
       ...(overtimeTotal > 0 ? { overtimeMinutes: overtimeTotal } : {}),
+      ...(overtimeTotal > 0
+        ? { overtimeRate: isValidRate(overtimeRate) ? overtimeRate : defaultRate }
+        : {}),
       ...(shortageTotal > 0 ? { shortageMinutes: shortageTotal } : {}),
+      ...(positionException ? { positionId: positionException } : {}),
     };
 
     setPlannedDay(newDay);
@@ -174,15 +211,32 @@ export default function DayEditScreen() {
 
   const handleShiftSelect = (code: string) => {
     setSelectedShiftCode(code);
-    // Reset custom times when changing shift
+    // Güne özel saat eski vardiyaya aittir → sıfırlanır. Fazla mesai / eksik
+    // saat kişisel kayıttır → korunur (yanlış vardiya düzeltilirken
+    // girilen süre kaybolmasın).
     setCustomStartTime('');
     setCustomEndTime('');
-    // Vardiya değişince fazla mesai / eksik saat de sıfırlanır;
-    // bağlam değiştiği için önceki değerler artık geçerli değil.
-    setOvertimeHours('');
-    setOvertimeMinutesStr('');
-    setShortageHours('');
-    setShortageMinutesStr('');
+  };
+
+  // İzin gününde süre kartları yalnızca kayıtlı bir süre varsa görünür
+  // (ör. plan yeniden oluşturulunca çalışma günü izne döndüyse).
+  const hasSavedDurations = !!(existingDay?.overtimeMinutes || existingDay?.shortageMinutes);
+  const showDurationCards = !!selectedShiftType && (selectedShiftType.isWorking || hasSavedDurations);
+  const hasOvertimeInput = hmToMinutes(Number(overtimeHours), Number(overtimeMinutesStr)) > 0;
+  const isHolidayFull = isFullDayHoliday(date);
+
+  // Görev seçici: aktif görevler + (arşivlenmiş olsa da) bu günün istisnası.
+  const defaultPositionId = getDefaultPositionAt(settings.defaultPositionHistory, date);
+  const dayPositions = positions.filter((p) => !p.archived || p.id === positionException);
+  const selectedPositionId = positionException ?? defaultPositionId;
+  const handlePositionSelect = (id: string) => {
+    if (id === defaultPositionId) {
+      setPositionException(null); // varsayılana dönüş → istisna kaydı kalkar
+    } else if (id === positionException) {
+      setPositionException(null); // seçili istisnaya tekrar dokunma → kaldır
+    } else {
+      setPositionException(id);
+    }
   };
 
   // Modal presentation pushes content below a translucent header on iOS, so
@@ -266,6 +320,19 @@ export default function DayEditScreen() {
               </Pressable>
             );
           })}
+          {otherShiftTypes.length > 0 && !selectedIsInOthers && (
+            <Pressable
+              style={({ pressed }) => [styles.moreShiftsButton, pressed && { opacity: 0.7 }]}
+              onPress={() => setShowAllShifts((v) => !v)}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.moreShiftsText, { color: colors.primary }]}>
+                {showAllShifts
+                  ? 'Daha az göster'
+                  : `Diğer vardiyalar (${otherShiftTypes.length})`}
+              </Text>
+            </Pressable>
+          )}
         </View>
 
         {/* Time Editor - Only for working shifts */}
@@ -332,9 +399,55 @@ export default function DayEditScreen() {
           </View>
         )}
 
-        {/* Fazla Mesai & Eksik Saat - Only for working shifts */}
-        {selectedShiftType?.isWorking && (
+        {/* Görev / Bölüm — yalnızca çalışma vardiyasında ve görev tanımlıysa */}
+        {selectedShiftType?.isWorking && dayPositions.length > 0 && (
+          <View style={[styles.rateCard, styles.positionCard, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.rateTitle, { color: colors.text }]}>Görev / Bölüm</Text>
+            <View style={styles.positionChips}>
+              {dayPositions.map((p) => {
+                const selected = p.id === selectedPositionId;
+                const isDefault = p.id === defaultPositionId;
+                return (
+                  <Pressable
+                    key={p.id}
+                    style={({ pressed }) => [
+                      styles.positionChip,
+                      {
+                        backgroundColor: selected ? colors.primary : colors.surfaceSecondary,
+                        borderColor: selected ? colors.primary : colors.border,
+                      },
+                      pressed && { opacity: 0.8 },
+                    ]}
+                    onPress={() => handlePositionSelect(p.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                  >
+                    <Text style={[styles.positionChipText, { color: selected ? '#FFFFFF' : colors.text }]}>
+                      {p.name}
+                      {isDefault ? ' (varsayılan)' : ''}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {positionException && (
+              <Text style={[styles.rateHint, { color: colors.textMuted }]}>
+                Bu gün için özel olarak işaretlendi.
+              </Text>
+            )}
+          </View>
+        )}
+
+        {/* Fazla Mesai & Eksik Saat — çalışma vardiyalarında; izin gününde
+            yalnızca kayıtlı süre varsa (kayıt silinmesin diye) */}
+        {showDurationCards && (
           <>
+            {!selectedShiftType?.isWorking && (
+              <Text style={[styles.offDayDurationNote, { color: colors.textSecondary }]}>
+                Bu günde kayıtlı fazla mesai / eksik saat var. Kayıt korunur ve
+                Mesai Özeti'nde sayılır; istemiyorsanız alanları temizleyin.
+              </Text>
+            )}
             <DurationCard
               title="Fazla Mesai"
               icon="⏫"
@@ -345,6 +458,22 @@ export default function DayEditScreen() {
               onMinutesChange={setOvertimeMinutesStr}
               colors={colors}
             />
+            {hasOvertimeInput && (
+              <View style={[styles.rateCard, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.rateTitle, { color: colors.text }]}>Mesai oranı</Text>
+                <RateSelector
+                  value={overtimeRate}
+                  onChange={setOvertimeRate}
+                  colors={colors}
+                  suggestedRate={isHolidayFull ? 200 : undefined}
+                />
+                {isHolidayFull && overtimeRate !== 200 && (
+                  <Text style={[styles.rateHint, { color: colors.textMuted }]}>
+                    Bugün resmî tatil — işyerinizde %200 uygulanıyorsa seçin.
+                  </Text>
+                )}
+              </View>
+            )}
             <DurationCard
               title="Eksik Saat"
               icon="⏬"
@@ -713,6 +842,15 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.8)',
     fontWeight: '500',
   },
+  moreShiftsButton: {
+    alignSelf: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  moreShiftsText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
   checkContainer: {
     width: 28,
     height: 28,
@@ -943,6 +1081,51 @@ const styles = StyleSheet.create({
       ios: { fontFamily: 'System' },
       android: { fontFamily: 'sans-serif' },
     }),
+  },
+
+  rateCard: {
+    padding: 16,
+    borderRadius: 14,
+    marginTop: -6,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  positionCard: {
+    marginTop: 0,
+  },
+  positionChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  positionChip: {
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  positionChipText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  rateTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  rateHint: {
+    fontSize: 12,
+    marginTop: 8,
+  },
+  offDayDurationNote: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 10,
+    marginHorizontal: 4,
   },
 
   // Duration Card (Fazla Mesai / Eksik Saat)

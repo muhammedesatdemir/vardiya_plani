@@ -48,10 +48,46 @@ export interface PlannedDay {
   cycleIndex?: number;       // position in template cycle (0 to cycleLength-1), used for continuity
   customStartTime?: string;  // "08:00" - overrides shift's default start time for THIS day only
   customEndTime?: string;    // "16:00" - overrides shift's default end time for THIS day only
-  // Fazla mesai ve eksik saat ayrı tutulur — birbirinden mahsup edilmez,
-  // net mesai/ücret hesabı yapılmaz. Yokluk = 0 dakika.
+  // Fazla mesai ve eksik saat ayrı tutulur — birbirinden mahsup edilmez.
+  // Ücret yalnızca yaklaşık hesaplanır (bkz. utils/overtimePay). Yokluk = 0 dakika.
   overtimeMinutes?: number;  // fazla mesai (toplam dakika)
   shortageMinutes?: number;  // eksik saat (toplam dakika)
+  // Fazla mesai ücret oranı (yüzde): 150, 200, 125… Boşsa ayarlardaki
+  // varsayılan oran kullanılır.
+  overtimeRate?: number;
+  // Görev / bölüm istisnası. Boşsa o tarihte geçerli varsayılan görev
+  // kullanılır (AppSettings.defaultPositionHistory).
+  positionId?: string;
+}
+
+// ============================================
+// POSITION (Görev / Bölüm)
+// ============================================
+
+export interface Position {
+  id: string;
+  name: string;              // "Singer", "Reçme", "Mutfak"
+  color?: string;
+  /** Kullanılmış görev silinmez, arşivlenir (geçmiş kayıtlar kaybolmasın). */
+  archived?: boolean;
+}
+
+export interface DefaultPositionEntry {
+  /** null = bu tarihten itibaren varsayılan görev yok. */
+  positionId: string | null;
+  from: string;              // YYYY-MM-DD — bu tarihten itibaren geçerli
+}
+
+// ============================================
+// SALARY (Mesai hesabı — isteğe bağlı)
+// ============================================
+
+export type SalaryKind = 'monthly_net' | 'hourly';
+
+export interface SalaryEntry {
+  amount: number;            // TL — aylık net maaş veya saat ücreti
+  kind: SalaryKind;
+  from: string;              // YYYY-MM — bu aydan itibaren geçerli
 }
 
 // ============================================
@@ -60,10 +96,16 @@ export interface PlannedDay {
 
 export interface AppSettings {
   activeTemplateId: string | null;
-  weekStartsOnMonday: boolean;
   theme: 'light' | 'dark';
-  showOffVariants: boolean;  // show OFF1/OFF2 separately in UI
-  onboardingDone: boolean;
+  /** Fazla mesai için varsayılan ücret oranı (yüzde). Boşsa 150. */
+  defaultOvertimeRate?: number;
+  /** Maaş geçmişi — zam olunca yeni kayıt eklenir; geçmiş aylar eski maaşla hesaplanır. */
+  salaryHistory?: SalaryEntry[];
+  /** Varsayılan görev geçmişi — değişince geçmiş günler etkilenmez. */
+  defaultPositionHistory?: DefaultPositionEntry[];
+  // v1.1'de arayüzü olmayan weekStartsOnMonday, showOffVariants ve
+  // onboardingDone alanları kaldırıldı; eski dosyalarda varsa yüklenirken
+  // atılır (fileRepository.load).
 }
 
 // ============================================

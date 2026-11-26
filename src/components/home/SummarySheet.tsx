@@ -1,11 +1,14 @@
 /**
  * SummarySheet
  *
- * Mevcut ay için fazla mesai ve eksik saat toplamlarını gösteren bottom
- * sheet. Paylaş butonuyla sistem paylaşım menüsünü açar.
+ * Seçili ay için mesai özeti: fazla mesai (oranlara göre kırılım), ücret
+ * karşılığı saat, resmî tatilde çalışılan gün, eksik saat ve — maaş
+ * girilmişse — yaklaşık tutarlar. Paylaş butonuyla sistem paylaşım menüsünü
+ * açar; TL tutarları her seferinde sorularak eklenir.
  *
- * Kural: Fazla mesai ve eksik saat ayrı tutulur — birbirinden mahsup
- * edilmez, net mesai/ücret hesabı yapılmaz.
+ * Kurallar (v1.1 Madde 7):
+ * - Fazla mesai ile eksik saat mahsup edilmez; eksik saat için TL yoktur.
+ * - Kesin bilgi "ücret karşılığı saat"tir; TL yalnızca yaklaşık gösterilir.
  */
 
 import { useEffect, useMemo } from 'react';
@@ -17,13 +20,21 @@ import {
   Pressable,
   ScrollView,
   Share,
+  Alert,
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../../stores';
 import { useTheme } from '../../context';
-import { formatDurationTR, sumMonthDurations } from '../../utils/duration';
+import { formatDurationTR } from '../../utils/duration';
+import {
+  summarizeMonthPay,
+  formatApproxTL,
+  formatEquivalentHours,
+  buildSummaryShareText,
+} from '../../utils/overtimePay';
 import { PressableScale } from '../ui';
 import { MonthPicker, formatSummaryMonthLabel } from './MonthPicker';
 
@@ -34,9 +45,12 @@ interface SummarySheetProps {
 
 export function SummarySheet({ visible, onClose }: SummarySheetProps) {
   const { colors } = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const plannedDays = useScheduleStore((state) => state.plannedDays);
+  const shiftTypes = useScheduleStore((state) => state.shiftTypes);
+  const settings = useScheduleStore((state) => state.settings);
   const summaryYear = useScheduleStore((state) => state.summaryYear);
   const summaryMonth = useScheduleStore((state) => state.summaryMonth);
   const resetSummaryToCurrentMonth = useScheduleStore(
@@ -52,17 +66,20 @@ export function SummarySheet({ visible, onClose }: SummarySheetProps) {
     }
   }, [visible, resetSummaryToCurrentMonth]);
 
-  // Seçili ay için fazla mesai ve eksik saat toplamları.
-  // sumMonthDurations zaten (year, month) parametresi alıyor — eklediğimiz
-  // tek şey state-driven year/month.
-  const { overtime, shortage } = useMemo(() => {
-    return sumMonthDurations(plannedDays, summaryYear, summaryMonth);
-  }, [plannedDays, summaryYear, summaryMonth]);
+  const summary = useMemo(
+    () =>
+      summarizeMonthPay({
+        plannedDays,
+        shiftTypes,
+        settings,
+        year: summaryYear,
+        month: summaryMonth,
+      }),
+    [plannedDays, shiftTypes, settings, summaryYear, summaryMonth],
+  );
 
   const monthLabel = formatSummaryMonthLabel(summaryYear, summaryMonth);
-
-  // Paylaşım mesajında da seçili ayı kullanıyoruz (sadece o ayın özeti
-  // paylaşılır — kullanıcının o an gördüğü değerle birebir aynı).
+  const hasSalary = summary.salary !== null;
 
   // Sistem navigation bar / home indicator için minimum güvenli boşluk.
   // Android üç-tuşlu çubukta insets.bottom 0 dönebildiği için ekstra
@@ -77,19 +94,32 @@ export function SummarySheet({ visible, onClose }: SummarySheetProps) {
   // Üstte sistem statusbar ve sayfa içeriği için makul bir tampon bırakıyoruz.
   const sheetMaxHeight = windowHeight - insets.top - 64;
 
-  const handleShare = async () => {
-    const message =
-      `${monthLabel} Mesai Özeti:\n` +
-      `Toplam fazla mesai: ${formatDurationTR(overtime)}\n` +
-      `Toplam eksik saat: ${formatDurationTR(shortage)}`;
-
+  const shareText = async (includeAmounts: boolean) => {
     try {
-      await Share.share({ message });
+      await Share.share({ message: buildSummaryShareText(monthLabel, summary, includeAmounts) });
     } catch (error) {
       if (__DEV__) {
         console.error('[SummarySheet] Share failed:', error);
       }
     }
+  };
+
+  const handleShare = () => {
+    // Maaş girilmemişse paylaşılacak tutar yok — doğrudan paylaş.
+    if (!hasSalary) {
+      shareText(false);
+      return;
+    }
+    Alert.alert('Tutarlar da eklensin mi?', 'Saatler her zaman paylaşılır.', [
+      { text: 'Vazgeç', style: 'cancel' },
+      { text: 'Yalnızca saatler', onPress: () => shareText(false) },
+      { text: 'Tutarlarla', onPress: () => shareText(true) },
+    ]);
+  };
+
+  const openOvertimeSettings = () => {
+    onClose();
+    router.push('/overtime-settings');
   };
 
   return (
@@ -122,11 +152,10 @@ export function SummarySheet({ visible, onClose }: SummarySheetProps) {
               Mesai Özeti
             </Text>
 
-            {/* Ortak MonthPicker — Aylık Notlar sheet'i de aynısını kullanır.
-                Store'daki summaryYear/summaryMonth state'ini paylaştığımız için
-                bir görünümde ay değiştirmek diğerinde de senkron kalır. */}
+            {/* Ortak MonthPicker — Aylık Notlar sheet'i de aynısını kullanır. */}
             <MonthPicker />
 
+            {/* Fazla mesai + oran kırılımı */}
             <View style={styles.row}>
               <View style={[styles.iconBox, { backgroundColor: '#10B98120' }]}>
                 <Text style={styles.icon}>⏫</Text>
@@ -136,10 +165,63 @@ export function SummarySheet({ visible, onClose }: SummarySheetProps) {
                   Toplam Fazla Mesai
                 </Text>
                 <Text style={[styles.rowValue, { color: colors.text }]}>
-                  {formatDurationTR(overtime)}
+                  {formatDurationTR(summary.overtimeMinutes)}
                 </Text>
+                {summary.byRate.map((r) => (
+                  <Text key={r.rate} style={[styles.subLine, { color: colors.textMuted }]}>
+                    %{r.rate} ile {formatDurationTR(r.minutes)}
+                  </Text>
+                ))}
               </View>
             </View>
+
+            {summary.overtimeMinutes > 0 && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                <View style={styles.row}>
+                  <View style={[styles.iconBox, { backgroundColor: '#3B82F620' }]}>
+                    <Text style={styles.icon}>🧮</Text>
+                  </View>
+                  <View style={styles.rowText}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Ücret Karşılığı
+                    </Text>
+                    <Text style={[styles.rowValue, { color: colors.text }]}>
+                      {formatEquivalentHours(summary.equivalentMinutes)}
+                    </Text>
+                    {hasSalary && summary.overtimePay !== null && (
+                      <Text style={[styles.amountLine, { color: colors.primary }]}>
+                        Tahmini tutar: {formatApproxTL(summary.overtimePay)}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              </>
+            )}
+
+            {summary.holidayWorkDays > 0 && (
+              <>
+                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                <View style={styles.row}>
+                  <View style={[styles.iconBox, { backgroundColor: '#DC262620' }]}>
+                    <Text style={styles.icon}>🇹🇷</Text>
+                  </View>
+                  <View style={styles.rowText}>
+                    <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                      Resmî Tatilde Çalışma
+                    </Text>
+                    <Text style={[styles.rowValue, { color: colors.text }]}>
+                      {summary.holidayWorkDays} gün
+                    </Text>
+                    {hasSalary && summary.holidayPay !== null && (
+                      <Text style={[styles.amountLine, { color: colors.primary }]}>
+                        Tahmini tutar: {formatApproxTL(summary.holidayPay)}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              </>
+            )}
 
             <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -152,10 +234,26 @@ export function SummarySheet({ visible, onClose }: SummarySheetProps) {
                   Toplam Eksik Saat
                 </Text>
                 <Text style={[styles.rowValue, { color: colors.text }]}>
-                  {formatDurationTR(shortage)}
+                  {formatDurationTR(summary.shortageMinutes)}
+                </Text>
+                <Text style={[styles.subLine, { color: colors.textMuted }]}>
+                  Fazla mesaiden düşülmez
                 </Text>
               </View>
             </View>
+
+            {hasSalary ? (
+              <Text style={[styles.disclaimer, { color: colors.textMuted }]}>
+                Tutarlar net maaşınıza göre yaklaşıktır. Fazla mesaiden vergi
+                kesildiği için bordronuzda biraz daha düşük çıkabilir.
+              </Text>
+            ) : (
+              <Pressable onPress={openOvertimeSettings} accessibilityRole="link">
+                <Text style={[styles.disclaimer, { color: colors.primary }]}>
+                  Maaşınızı girerseniz yaklaşık tutar da gösterilir ›
+                </Text>
+              </Pressable>
+            )}
 
             <View style={styles.actions}>
               <PressableScale
@@ -255,6 +353,21 @@ const styles = StyleSheet.create({
       ios: { fontFamily: 'System' },
       android: { fontFamily: 'sans-serif-medium' },
     }),
+  },
+  subLine: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  amountLine: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  disclaimer: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 12,
+    textAlign: 'center',
   },
   divider: {
     height: 1,

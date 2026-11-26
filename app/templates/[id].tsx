@@ -763,6 +763,7 @@ const styles = StyleSheet.create({
   // Shift Selector - Horizontal Bar
   shiftSelectorBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap', // v1.1: 8 vardiya tipi → satır başına 4
     borderRadius: 14,
     borderWidth: 1,
     padding: 8,
@@ -780,7 +781,8 @@ const styles = StyleSheet.create({
     }),
   },
   shiftBarItem: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '22%',
     alignItems: 'center',
     paddingVertical: 10,
     paddingHorizontal: 4,
@@ -803,6 +805,7 @@ const styles = StyleSheet.create({
   shiftBarName: {
     fontSize: 11,
     fontWeight: '600',
+    textAlign: 'center',
   },
 
   // Preview - Wrap Grid

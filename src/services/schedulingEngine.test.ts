@@ -14,6 +14,9 @@ import {
   previewGeneration,
   previewRevision,
   isOvernightShiftByTime,
+  carryPersonalRecords,
+  getFirstMondayOfMonth,
+  planMonthSegments,
 } from './schedulingEngine';
 import type { PlannedDay, ProgramTemplate, ShiftType } from '../types';
 
@@ -923,5 +926,285 @@ describe('Edge Cases', () => {
     // Only the valid shift code is generated
     expect(result).toHaveLength(1);
     expect(result[0]?.shiftCode).toBe('0715');
+  });
+});
+
+// ============================================
+// KİŞİSEL KAYIT KORUMASI (v1.1 Madde 5)
+// "Kişisel kayıtlar asla silinmez, vardiya serbestçe değişir."
+// ============================================
+
+describe('carryPersonalRecords', () => {
+  const base: PlannedDay = {
+    date: '2026-03-02',
+    shiftCode: '0715',
+    isLocked: false,
+    source: 'manual',
+    templateId: null,
+    note: 'Singer bozuldu',
+    overtimeMinutes: 90,
+    shortageMinutes: 30,
+    overtimeRate: 200,
+    positionId: 'pos_reçme',
+    customStartTime: '08:00',
+    customEndTime: '16:00',
+  };
+
+  test('kayıt yoksa yalnızca note: null döner', () => {
+    expect(carryPersonalRecords(undefined, '0715')).toEqual({ note: null });
+  });
+
+  test('vardiya aynıysa tüm kişisel kayıtlar ve özel saat korunur', () => {
+    expect(carryPersonalRecords(base, '0715')).toEqual({
+      note: 'Singer bozuldu',
+      overtimeMinutes: 90,
+      shortageMinutes: 30,
+      overtimeRate: 200,
+      positionId: 'pos_reçme',
+      customStartTime: '08:00',
+      customEndTime: '16:00',
+    });
+  });
+
+  test('vardiya değişirse özel saat düşer, kişisel kayıtlar kalır', () => {
+    const r = carryPersonalRecords(base, '1523');
+    expect(r.customStartTime).toBeUndefined();
+    expect(r.customEndTime).toBeUndefined();
+    expect(r.note).toBe('Singer bozuldu');
+    expect(r.overtimeMinutes).toBe(90);
+    expect(r.positionId).toBe('pos_reçme');
+  });
+
+  test('olmayan alanları eklemez', () => {
+    const r = carryPersonalRecords(
+      { ...base, note: null, overtimeMinutes: undefined, shortageMinutes: undefined, overtimeRate: undefined, positionId: undefined, customStartTime: undefined, customEndTime: undefined },
+      '0715',
+    );
+    expect(r).toEqual({ note: null });
+  });
+});
+
+describe('generateDays: kişisel kayıt koruması', () => {
+  const opts = {
+    templateId: mockTemplate.id,
+    startDate: '2026-03-01',
+    endDate: '2026-03-03',
+    phaseOffset: 0,
+    preserveLocked: false,
+    preserveManual: false,
+  };
+
+  test('koruma kapalıyken üzerine yazılan günde not ve mesai korunur', () => {
+    const existing: Record<string, PlannedDay> = {
+      '2026-03-03': {
+        date: '2026-03-03',
+        shiftCode: '1523',
+        isLocked: true,
+        source: 'manual',
+        templateId: null,
+        note: 'Reçmede çalıştım',
+        overtimeMinutes: 120,
+        shortageMinutes: 15,
+        overtimeRate: 150,
+        positionId: 'pos_1',
+      },
+    };
+    const result = generateDays(mockTemplate, opts, existing, mockShiftTypes);
+    const day = result.find((d) => d.date === '2026-03-03');
+    expect(day?.shiftCode).toBe('0715'); // vardiya şablona göre değişti
+    expect(day?.note).toBe('Reçmede çalıştım');
+    expect(day?.overtimeMinutes).toBe(120);
+    expect(day?.shortageMinutes).toBe(15);
+    expect(day?.overtimeRate).toBe(150);
+    expect(day?.positionId).toBe('pos_1');
+    expect(day?.isLocked).toBe(false); // kilit otomatik konmaz
+  });
+
+  test('izin gününe dönen günde mesai kaydı silinmez', () => {
+    const existing: Record<string, PlannedDay> = {
+      '2026-03-01': {
+        date: '2026-03-01',
+        shiftCode: '0715',
+        isLocked: false,
+        source: 'generated',
+        templateId: mockTemplate.id,
+        note: null,
+        overtimeMinutes: 180,
+      },
+    };
+    const result = generateDays(mockTemplate, opts, existing, mockShiftTypes);
+    const day = result.find((d) => d.date === '2026-03-01');
+    expect(day?.shiftCode).toBe('OFF1');
+    expect(day?.overtimeMinutes).toBe(180);
+  });
+
+  test('vardiya aynı kalırsa güne özel saat korunur, değişirse düşer', () => {
+    const existing: Record<string, PlannedDay> = {
+      '2026-03-03': {
+        date: '2026-03-03', shiftCode: '0715', isLocked: false, source: 'generated',
+        templateId: mockTemplate.id, note: null, customStartTime: '08:00', customEndTime: '16:00',
+      },
+      '2026-03-02': {
+        date: '2026-03-02', shiftCode: '0715', isLocked: false, source: 'generated',
+        templateId: mockTemplate.id, note: null, customStartTime: '08:00',
+      },
+    };
+    const result = generateDays(mockTemplate, opts, existing, mockShiftTypes);
+    expect(result.find((d) => d.date === '2026-03-03')?.customStartTime).toBe('08:00');
+    expect(result.find((d) => d.date === '2026-03-03')?.customEndTime).toBe('16:00');
+    // 2 Mart şablonda OFF2 → özel saat düşer
+    expect(result.find((d) => d.date === '2026-03-02')?.customStartTime).toBeUndefined();
+  });
+
+  test('kaydı olmayan günde yeni alan eklenmez', () => {
+    const result = generateDays(mockTemplate, opts, {}, mockShiftTypes);
+    for (const d of result) {
+      expect(d.note).toBeNull();
+      expect(d.overtimeMinutes).toBeUndefined();
+      expect(d.positionId).toBeUndefined();
+      expect(d.customStartTime).toBeUndefined();
+    }
+  });
+});
+
+describe('reviseRange: kişisel kayıt koruması', () => {
+  const existing: Record<string, PlannedDay> = {
+    '2026-03-01': {
+      date: '2026-03-01', shiftCode: '0715', isLocked: false, source: 'generated',
+      templateId: null, note: 'n', overtimeRate: 200, positionId: 'p',
+      customStartTime: '08:00', customEndTime: '16:00',
+    },
+  };
+
+  test('single_shift: oran ve görev korunur; vardiya değişince özel saat düşer', () => {
+    const result = reviseRange(
+      { startDate: '2026-03-01', endDate: '2026-03-01', mode: 'single_shift', shiftCode: '1523', overrideLocked: false, overrideManual: false },
+      existing, [mockTemplate], mockShiftTypes,
+    );
+    expect(result[0]?.overtimeRate).toBe(200);
+    expect(result[0]?.positionId).toBe('p');
+    expect(result[0]?.customStartTime).toBeUndefined();
+  });
+
+  test('single_shift: aynı vardiyada özel saat korunur', () => {
+    const result = reviseRange(
+      { startDate: '2026-03-01', endDate: '2026-03-01', mode: 'single_shift', shiftCode: '0715', overrideLocked: false, overrideManual: false },
+      existing, [mockTemplate], mockShiftTypes,
+    );
+    expect(result[0]?.customStartTime).toBe('08:00');
+    expect(result[0]?.customEndTime).toBe('16:00');
+  });
+
+  test('from_template: oran ve görev korunur', () => {
+    const result = reviseRange(
+      { startDate: '2026-03-01', endDate: '2026-03-01', mode: 'from_template', templateId: mockTemplate.id, phaseOffset: 0, overrideLocked: false, overrideManual: false },
+      existing, [mockTemplate], mockShiftTypes,
+    );
+    expect(result[0]?.overtimeRate).toBe(200);
+    expect(result[0]?.positionId).toBe('p');
+  });
+});
+
+// ============================================
+// BAŞLANGIÇ NOKTASI (v1.1 Madde 3)
+// ============================================
+
+describe('getFirstMondayOfMonth', () => {
+  test('ayın 1\'i Pazartesi ise 1', () => {
+    expect(getFirstMondayOfMonth(2026, 6)).toBe(1); // 1 Haziran 2026 Pazartesi
+  });
+  test('ayın 1\'i Pazar ise 2', () => {
+    expect(getFirstMondayOfMonth(2026, 3)).toBe(2); // 1 Mart 2026 Pazar
+  });
+  test('ayın 1\'i Salı ise 7', () => {
+    expect(getFirstMondayOfMonth(2026, 9)).toBe(7); // 1 Eylül 2026 Salı
+  });
+  test('her ay için sonuç Pazartesi', () => {
+    for (let m = 1; m <= 12; m++) {
+      const d = getFirstMondayOfMonth(2027, m);
+      expect(new Date(2027, m - 1, d).getDay()).toBe(1);
+      expect(d).toBeGreaterThanOrEqual(1);
+      expect(d).toBeLessThanOrEqual(7);
+    }
+  });
+});
+
+describe('planMonthSegments', () => {
+  const week: ProgramTemplate = {
+    id: 'template_5_2', name: '5+2', cycleLength: 7,
+    steps: ['0715', '0715', '0715', '0715', '0715', 'OFF1', 'OFF2'],
+    isActive: true, isDefault: true,
+  };
+
+  test('month_start: tek parça, önceki aydan devam', () => {
+    const prev: PlannedDay = {
+      date: '2026-02-28', shiftCode: '0715', isLocked: false, source: 'generated',
+      templateId: mockTemplate.id, note: null, cycleIndex: 3,
+    };
+    expect(planMonthSegments({ year: 2026, month: 3, template: mockTemplate, startPoint: 'month_start', prevDay: prev }))
+      .toEqual([{ startDate: '2026-03-01', endDate: '2026-03-31', phaseOffset: 4 }]);
+  });
+
+  test('today: bugünden, seçilen döngü adımıyla', () => {
+    expect(planMonthSegments({ year: 2026, month: 11, template: mockTemplate, startPoint: 'today', todayDay: 26, startCycleIndex: 5 }))
+      .toEqual([{ startDate: '2026-11-26', endDate: '2026-11-30', phaseOffset: 5 }]);
+  });
+
+  test('today: adım seçilmezse 1. gün (index 0); taşan adım döngüye sarılır', () => {
+    expect(planMonthSegments({ year: 2026, month: 11, template: mockTemplate, startPoint: 'today', todayDay: 26 })[0]?.phaseOffset).toBe(0);
+    expect(planMonthSegments({ year: 2026, month: 11, template: mockTemplate, startPoint: 'today', todayDay: 26, startCycleIndex: 9 })[0]?.phaseOffset).toBe(1);
+  });
+
+  test('week_start: önceki veri yoksa ilk Pazartesi öncesi dokunulmaz', () => {
+    // Eylül 2026: 1'i Salı → ilk Pazartesi 7
+    expect(planMonthSegments({ year: 2026, month: 9, template: week, startPoint: 'week_start' }))
+      .toEqual([{ startDate: '2026-09-07', endDate: '2026-09-30', phaseOffset: 0 }]);
+  });
+
+  test('week_start: önceki ay aynı şablonsa Pazartesi öncesi döngüden devam eder', () => {
+    const prev: PlannedDay = {
+      date: '2026-08-31', shiftCode: '0715', isLocked: false, source: 'generated',
+      templateId: week.id, note: null, cycleIndex: 0, // 31 Ağustos Pazartesi
+    };
+    expect(planMonthSegments({ year: 2026, month: 9, template: week, startPoint: 'week_start', prevDay: prev }))
+      .toEqual([
+        { startDate: '2026-09-01', endDate: '2026-09-06', phaseOffset: 1 },
+        { startDate: '2026-09-07', endDate: '2026-09-30', phaseOffset: 0 },
+      ]);
+  });
+
+  test('week_start: önceki ay başka şablonsa Pazartesi öncesi dokunulmaz', () => {
+    const prev: PlannedDay = {
+      date: '2026-08-31', shiftCode: '0715', isLocked: false, source: 'generated',
+      templateId: 'baska', note: null, cycleIndex: 4,
+    };
+    expect(planMonthSegments({ year: 2026, month: 9, template: week, startPoint: 'week_start', prevDay: prev }))
+      .toHaveLength(1);
+  });
+
+  test('week_start: ayın 1\'i Pazartesi ise tek parça', () => {
+    expect(planMonthSegments({ year: 2026, month: 6, template: week, startPoint: 'week_start' }))
+      .toEqual([{ startDate: '2026-06-01', endDate: '2026-06-30', phaseOffset: 0 }]);
+  });
+
+  test('7 günlük şablon ay geçişinde Pazartesi hizasını korur', () => {
+    // Eylül'ü hafta başından oluştur, Ekim'i ay başından devam ettir.
+    const sep = planMonthSegments({ year: 2026, month: 9, template: week, startPoint: 'week_start' });
+    const sepDays = generateDays(week, {
+      templateId: week.id, startDate: sep[0]!.startDate, endDate: sep[0]!.endDate,
+      phaseOffset: sep[0]!.phaseOffset, preserveLocked: true, preserveManual: true,
+    }, {}, mockShiftTypes);
+    const lastSep = sepDays[sepDays.length - 1]!;
+    const oct = planMonthSegments({ year: 2026, month: 10, template: week, startPoint: 'month_start', prevDay: lastSep });
+    const octDays = generateDays(week, {
+      templateId: week.id, startDate: oct[0]!.startDate, endDate: oct[0]!.endDate,
+      phaseOffset: oct[0]!.phaseOffset, preserveLocked: true, preserveManual: true,
+    }, {}, mockShiftTypes);
+    // Ekim'deki her Pazartesi döngünün 1. günü (index 0) olmalı
+    for (const d of octDays) {
+      const [y, m, dd] = d.date.split('-').map(Number);
+      if (new Date(y!, m! - 1, dd!).getDay() === 1) expect(d.cycleIndex).toBe(0);
+      if (new Date(y!, m! - 1, dd!).getDay() === 0) expect(d.shiftCode).toBe('OFF2');
+    }
   });
 });

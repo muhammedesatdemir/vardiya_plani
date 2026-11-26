@@ -19,15 +19,15 @@ import type {
   ProgramTemplate,
   PlannedDay,
   AppSettings,
+  Position,
 } from '../types';
 import type { IScheduleRepository, StorageData } from './types';
 import {
   DEFAULT_SHIFT_TYPES,
   DEFAULT_TEMPLATES,
   DEFAULT_SETTINGS,
-  LEGACY_SABAH_COLOR,
-  LEGACY_OFF_COLOR,
 } from '../constants/shifts';
+import { migrateStorageData, CURRENT_DATA_VERSION } from './migrations';
 import { getDaysInRange, getDaysInMonthRange } from '../utils/date';
 
 // ============================================
@@ -35,7 +35,6 @@ import { getDaysInRange, getDaysInMonthRange } from '../utils/date';
 // ============================================
 
 const STORAGE_FILE = 'vardiya-plani-data.json';
-const CURRENT_VERSION = 1;
 
 function getStorageFile(): ExpoFile {
   return new ExpoFile(Paths.document, STORAGE_FILE);
@@ -51,6 +50,7 @@ export class FileRepository implements IScheduleRepository {
   private templates: ProgramTemplate[] = [...DEFAULT_TEMPLATES];
   private plannedDays: Record<string, PlannedDay> = {};
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
+  private positions: Position[] = [];
   private isLoaded = false;
 
   // ============================================
@@ -79,61 +79,21 @@ export class FileRepository implements IScheduleRepository {
         return;
       }
 
-      const data = JSON.parse(raw) as StorageData;
-
-      if (data && typeof data === 'object') {
-        if (Array.isArray(data.shiftTypes) && data.shiftTypes.length > 0) {
-          this.shiftTypes = data.shiftTypes;
-          this.migrateShiftColors();
-        }
-        if (Array.isArray(data.templates) && data.templates.length > 0) {
-          this.templates = data.templates;
-        }
-        if (data.plannedDays && typeof data.plannedDays === 'object') {
-          this.plannedDays = data.plannedDays;
-        }
-        if (data.settings && typeof data.settings === 'object') {
-          this.settings = { ...DEFAULT_SETTINGS, ...data.settings };
-        }
+      // Şema geçişleri (sürüm 1 → 2, eski renkler, eski ayar alanları)
+      // saf fonksiyonda yapılır — bkz. migrations.ts ve testleri.
+      const { data, changed } = migrateStorageData(JSON.parse(raw));
+      this.shiftTypes = data.shiftTypes;
+      this.templates = data.templates;
+      this.plannedDays = data.plannedDays;
+      this.settings = data.settings;
+      this.positions = data.positions ?? [];
+      if (changed) {
+        this.save();
       }
     } catch (error) {
       if (__DEV__) {
         console.error('[Persist] Load failed, using defaults:', error);
       }
-    }
-  }
-
-  // ============================================
-  // MIGRATIONS
-  // ============================================
-
-  /**
-   * Bring older persisted shift palettes in line with the current defaults.
-   *
-   * Sabah/Off rengi başlangıçta birbirine çok yakın seçilmişti (#22C55E vs.
-   * #9CA3AF). Kullanıcılar bu iki rengi karıştırdığı için palet
-   * koyulaştırıldı ve farklı renk ailesine taşındı. Bu fonksiyon yalnızca
-   * kullanıcının dokunmadığı (varsayılan kalan) rengi günceller — özelleştirilen
-   * renkler korunur.
-   */
-  private migrateShiftColors(): void {
-    let mutated = false;
-    this.shiftTypes = this.shiftTypes.map((st) => {
-      if (st.code === '0715' && st.color?.toUpperCase() === LEGACY_SABAH_COLOR) {
-        mutated = true;
-        return { ...st, color: '#16A34A' };
-      }
-      if (
-        (st.code === 'OFF' || st.code === 'OFF1' || st.code === 'OFF2') &&
-        st.color?.toUpperCase() === LEGACY_OFF_COLOR
-      ) {
-        mutated = true;
-        return { ...st, color: '#94A3B8' };
-      }
-      return st;
-    });
-    if (mutated) {
-      this.save();
     }
   }
 
@@ -149,7 +109,8 @@ export class FileRepository implements IScheduleRepository {
         templates: this.templates,
         plannedDays: this.plannedDays,
         settings: this.settings,
-        version: CURRENT_VERSION,
+        positions: this.positions,
+        version: CURRENT_DATA_VERSION,
       };
 
       const json = JSON.stringify(data);
@@ -304,6 +265,29 @@ export class FileRepository implements IScheduleRepository {
   }
 
   // ============================================
+  // POSITIONS (Görev / Bölüm)
+  // ============================================
+
+  getPositions(): Position[] {
+    return this.positions.map((p) => ({ ...p }));
+  }
+
+  setPosition(position: Position): void {
+    const index = this.positions.findIndex((p) => p.id === position.id);
+    if (index >= 0) {
+      this.positions[index] = { ...position };
+    } else {
+      this.positions.push({ ...position });
+    }
+    this.save();
+  }
+
+  deletePosition(id: string): void {
+    this.positions = this.positions.filter((p) => p.id !== id);
+    this.save();
+  }
+
+  // ============================================
   // DATA MANAGEMENT
   // ============================================
 
@@ -313,7 +297,8 @@ export class FileRepository implements IScheduleRepository {
       templates: this.templates,
       plannedDays: this.plannedDays,
       settings: this.settings,
-      version: CURRENT_VERSION,
+      positions: this.positions,
+      version: CURRENT_DATA_VERSION,
     };
     return JSON.stringify(data, null, 2);
   }
@@ -323,6 +308,7 @@ export class FileRepository implements IScheduleRepository {
     this.templates = [];
     this.plannedDays = {};
     this.settings = { ...DEFAULT_SETTINGS };
+    this.positions = [];
     this.save();
   }
 

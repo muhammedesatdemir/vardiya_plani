@@ -14,7 +14,6 @@ import {
   ScrollView,
   Platform,
   Modal,
-  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -25,8 +24,9 @@ import { getMonthNameTR } from '../src/utils/turkish';
 import { getCurrentYearMonth, getTodayISO } from '../src/utils/date';
 import { useTheme } from '../src/context';
 import { isOffCode } from '../src/constants/shifts';
+import type { StartPoint } from '../src/services/schedulingEngine';
+import type { ShiftType } from '../src/types';
 
-type StartPoint = 'month_start' | 'today';
 type RangePreset = 'this_month' | 'next_3_months' | 'next_6_months' | 'until_year_end';
 
 const SEGMENT_TRACK_PADDING = 4;
@@ -42,7 +42,7 @@ interface SuccessModalState {
 // Şablon için kullanıcı dostu isim ve açıklama oluştur
 function getTemplateDisplayInfo(
   template: { name: string; steps: string[]; cycleLength: number; isDefault?: boolean },
-  shiftTypes: any[]
+  shiftTypes: ShiftType[]
 ) {
   const { name, steps, cycleLength } = template;
 
@@ -50,18 +50,11 @@ function getTemplateDisplayInfo(
   const offDays = steps.filter(code => isOffCode(code)).length;
   const workDays = cycleLength - offDays;
 
-  // Shift pattern'i analiz et
+  // Adım kodundan okunur ad: izin günleri tek "İzin" olarak gruplanır.
   const getShiftName = (code: string): string => {
     if (isOffCode(code)) return 'İzin';
     const shift = shiftTypes.find(s => s.code === code);
-    if (!shift) return code;
-    // Türkçe karakter düzeltmeleri
-    const n = shift.name.toLowerCase();
-    if (n.includes('sabah') || n.includes('morning')) return 'Sabah';
-    if (n.includes('öğle') || n.includes('ogle') || n.includes('afternoon')) return 'Öğle';
-    if (n.includes('akşam') || n.includes('aksam') || n.includes('evening')) return 'Akşam';
-    if (n.includes('gece') || n.includes('night')) return 'Gece';
-    return shift.shortName || code;
+    return shift?.name || code;
   };
 
   // Grupla ve say
@@ -87,7 +80,7 @@ function getTemplateDisplayInfo(
 
   // Açıklama oluştur (örn: "2 izin → 2 sabah → 2 öğle → 2 gece")
   const description = groups
-    .map(g => `${g.count} ${g.name.toLowerCase()}`)
+    .map(g => `${g.count} ${g.name.toLocaleLowerCase('tr-TR')}`)
     .join(' → ');
 
   // Kullanıcı dostu başlık
@@ -320,6 +313,8 @@ export default function GenerateScreen() {
   }, [activeTemplate?.id, templates]);
 
   const [startPoint, setStartPoint] = useState<StartPoint>('month_start');
+  // "Bugünden" / "Hafta Başı" için başlangıç gününün döngüdeki yeri (0 tabanlı)
+  const [startCycleIndex, setStartCycleIndex] = useState(0);
   const [rangePreset, setRangePreset] = useState<RangePreset>('this_month');
   const [preserveCustomDays, setPreserveCustomDays] = useState(true);
   const [rangeTrackWidth, setRangeTrackWidth] = useState(0);
@@ -367,6 +362,14 @@ export default function GenerateScreen() {
     return months;
   }, [rangePreset, currentYear, currentMonth]);
 
+  const selectedTemplate = templates.find((t) => t.id === selectedTemplateId) ?? null;
+
+  // Şablon değişince döngü adımı seçimi başa döner (eski adım yeni şablonda
+  // anlamsız olabilir).
+  useEffect(() => {
+    setStartCycleIndex(0);
+  }, [selectedTemplateId]);
+
   const handleCreateTemplate = () => {
     router.push('/templates/new');
   };
@@ -395,27 +398,20 @@ export default function GenerateScreen() {
       return a.month - b.month;
     });
 
-    for (const { year, month } of sortedMonths) {
-      // Determine start day based on startPoint
-      let startDay = 1;
-
-      if (startPoint === 'today') {
-        // Sadece bu ay ve bugün için bugünden başla
-        if (year === currentYear && month === currentMonth) {
-          startDay = todayDay;
-        }
-        // Diğer aylar için 1'den başla (normal davranış)
-      }
-      // month_start için zaten startDay = 1, phaseOffset hesaplanmaz (otomatik)
-
+    sortedMonths.forEach(({ year, month }, index) => {
+      // Başlangıç noktası yalnızca dönemin ilk ayına uygulanır; sonraki aylar
+      // önceki ayın son gününden döngüyü sürdürür.
+      const isFirstMonth = index === 0;
       const result = generateMonth(year, month, {
         preserveLocked: preserveCustomDays,
         preserveManual: preserveCustomDays,
-        startDay,
+        startPoint: isFirstMonth ? startPoint : 'month_start',
+        todayDay,
+        startCycleIndex,
       });
       totalGenerated += result.generated;
       totalSkipped += result.skipped;
-    }
+    });
 
     // Success modal'ı göster
     setSuccessModal({
@@ -439,7 +435,7 @@ export default function GenerateScreen() {
   ];
   const rangeSelectedIndex = rangeOptions.findIndex(o => o.key === rangePreset);
 
-  // Başlangıç noktası seçenekleri (2 buton - simetrik)
+  // Başlangıç noktası seçenekleri (3 buton)
   const startOptions: { key: StartPoint; label: string; description: string }[] = [
     {
       key: 'month_start',
@@ -451,7 +447,14 @@ export default function GenerateScreen() {
       label: 'Bugünden',
       description: 'Bugünden itibaren doldurur'
     },
+    {
+      key: 'week_start',
+      label: 'Hafta Başı',
+      description: "Ayın ilk Pazartesi'sinden başlar; önceki günler önceki döngüden devam eder"
+    },
   ];
+  const showCycleStepPicker =
+    (startPoint === 'today' || startPoint === 'week_start') && !!selectedTemplate;
   const startSelectedIndex = startOptions.findIndex(o => o.key === startPoint);
 
   return (
@@ -708,6 +711,50 @@ export default function GenerateScreen() {
             <Text style={[styles.startHint, { color: colors.textMuted }]}>
               {startOptions.find(o => o.key === startPoint)?.description}
             </Text>
+
+            {/* Döngünün hangi gününden başlanacağı */}
+            {showCycleStepPicker && selectedTemplate && (
+              <View style={[styles.cycleStepBox, { borderTopColor: colors.borderLight }]}>
+                <Text style={[styles.cycleStepTitle, { color: colors.text }]}>
+                  {startPoint === 'today' ? 'Bugün' : 'Pazartesi'} döngünün kaçıncı günü?
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.cycleStepRow}
+                >
+                  {selectedTemplate.steps.map((code, i) => {
+                    const isSel = i === startCycleIndex;
+                    const st = shiftTypes.find((s) => s.code === code);
+                    const label = isOffCode(code) ? 'İzin' : st?.shortName ?? code;
+                    const a11yName = isOffCode(code) ? 'izin' : st?.name ?? code;
+                    return (
+                      <PressableScale
+                        key={`${code}-${i}`}
+                        style={[
+                          styles.cycleStepChip,
+                          {
+                            backgroundColor: isSel ? colors.primary : colors.surfaceSecondary,
+                            borderColor: isSel ? colors.primary : colors.border,
+                          },
+                        ]}
+                        onPress={() => setStartCycleIndex(i)}
+                        borderRadius={10}
+                        pressedScale={0.96}
+                        accessibilityLabel={`Döngünün ${i + 1}. günü, ${a11yName}`}
+                      >
+                        <Text style={[styles.cycleStepNumber, { color: isSel ? '#FFFFFF' : colors.text }]}>
+                          {i + 1}
+                        </Text>
+                        <Text style={[styles.cycleStepShift, { color: isSel ? '#FFFFFF' : colors.textMuted }]}>
+                          {label}
+                        </Text>
+                      </PressableScale>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
           </View>
         </View>
 
@@ -750,7 +797,8 @@ export default function GenerateScreen() {
         <View style={[styles.warningBox, { backgroundColor: colors.warning }]}>
           <Text style={[styles.warningIcon]}>⚠️</Text>
           <Text style={[styles.warningText, { color: colors.warningText }]}>
-            Yeni plan, mevcut planların üzerine yazılır.
+            Yeni plan, mevcut vardiyaların üzerine yazılır. Notlar ve mesai
+            kayıtları korunur.
           </Text>
         </View>
 
@@ -899,10 +947,6 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  createTemplateCardPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
   createTemplateGradient: {
     padding: 18,
     borderWidth: 1.5,
@@ -990,16 +1034,6 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 10,
   },
-  segmentItemSelected: {
-    ...Platform.select({
-      ios: {
-        shadowColor: '#3B82F6',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.22,
-        shadowRadius: 4,
-      },
-    }),
-  },
   segmentItemText: {
     fontSize: 14,
     fontWeight: '600',
@@ -1044,6 +1078,40 @@ const styles = StyleSheet.create({
   startHint: {
     fontSize: 12,
     textAlign: 'center',
+    paddingHorizontal: 12,
+  },
+  cycleStepBox: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  cycleStepTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  cycleStepRow: {
+    paddingHorizontal: 12,
+    gap: 8,
+  },
+  cycleStepChip: {
+    minWidth: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    overflow: Platform.OS === 'android' ? 'hidden' : 'visible',
+  },
+  cycleStepNumber: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  cycleStepShift: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
   },
 
   // Options
@@ -1062,14 +1130,6 @@ const styles = StyleSheet.create({
         elevation: 2,
       },
     }),
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
   },
   optionRowSingle: {
     flexDirection: 'row',
@@ -1184,9 +1244,5 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: '#FFFFFF',
-  },
-
-  bottomPadding: {
-    height: 40,
   },
 });

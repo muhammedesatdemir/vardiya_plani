@@ -10,6 +10,7 @@ import type {
   ProgramTemplate,
   PlannedDay,
   AppSettings,
+  Position,
 } from '../types';
 import type { IScheduleRepository, StorageData } from './types';
 import {
@@ -19,13 +20,14 @@ import {
 } from '../constants/shifts';
 import { getDaysInRange, getDaysInMonthRange } from '../utils/date';
 
-const CURRENT_VERSION = 1;
+import { CURRENT_DATA_VERSION } from './migrations';
 
 export class MemoryRepository implements IScheduleRepository {
   private shiftTypes: ShiftType[] = [...DEFAULT_SHIFT_TYPES];
   private templates: ProgramTemplate[] = [...DEFAULT_TEMPLATES];
   private plannedDays: Record<string, PlannedDay> = {};
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
+  private positions: Position[] = [];
 
   // ============================================
   // PLANNED DAYS
@@ -162,13 +164,31 @@ export class MemoryRepository implements IScheduleRepository {
   // DATA MANAGEMENT
   // ============================================
 
+  getPositions(): Position[] {
+    return this.positions.map((p) => ({ ...p }));
+  }
+
+  setPosition(position: Position): void {
+    const index = this.positions.findIndex((p) => p.id === position.id);
+    if (index >= 0) {
+      this.positions[index] = { ...position };
+    } else {
+      this.positions.push({ ...position });
+    }
+  }
+
+  deletePosition(id: string): void {
+    this.positions = this.positions.filter((p) => p.id !== id);
+  }
+
   exportAllData(): string {
     const data: StorageData = {
       shiftTypes: this.shiftTypes,
       templates: this.templates,
       plannedDays: this.plannedDays,
       settings: this.settings,
-      version: CURRENT_VERSION,
+      positions: this.positions,
+      version: CURRENT_DATA_VERSION,
     };
     return JSON.stringify(data, null, 2);
   }
@@ -178,6 +198,7 @@ export class MemoryRepository implements IScheduleRepository {
     this.templates = [];
     this.plannedDays = {};
     this.settings = { ...DEFAULT_SETTINGS };
+    this.positions = [];
   }
 
   initializeDefaults(): void {

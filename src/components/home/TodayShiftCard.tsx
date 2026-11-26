@@ -9,7 +9,7 @@
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context';
-import { getEffectiveShiftTime } from '../../utils/shiftTime';
+import { getEffectiveShiftTime, isOvernightFromHM } from '../../utils/shiftTime';
 import type { PlannedDay, ShiftType } from '../../types';
 
 interface NextShiftInfo {
@@ -95,7 +95,7 @@ export function TodayShiftCard({
                   <Text style={styles.customBadgeText}>özel</Text>
                 </View>
               )}
-              {shiftType.isOvernight && (
+              {isOvernightFromHM(effectiveTime.startTime, effectiveTime.endTime) && (
                 <Text style={styles.overnightHint}>(ertesi gün)</Text>
               )}
             </View>

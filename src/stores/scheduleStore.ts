@@ -12,17 +12,24 @@ import type {
   PlannedDay,
   AppSettings,
   RevisionOptions,
+  Position,
 } from '../types';
 import { getRepository } from '../repositories';
 import {
   generateDays,
-  calculatePhaseForNewMonth,
+  planMonthSegments,
   reviseRange,
-  previewGeneration,
   previewRevision,
+  type StartPoint,
 } from '../services/schedulingEngine';
-import { getTodayISO, getCurrentYearMonth, getPreviousMonthLastDay } from '../utils/date';
+import {
+  getTodayISO,
+  getCurrentYearMonth,
+  getPreviousMonthLastDay,
+  getDaysInRange,
+} from '../utils/date';
 import { mark as startupMark } from '../utils/startupTimer';
+import { isPositionUsed, setDefaultPositionFrom } from '../utils/positions';
 
 // ============================================
 // STATE TYPES
@@ -34,6 +41,7 @@ interface ScheduleState {
   templates: ProgramTemplate[];
   plannedDays: Record<string, PlannedDay>;
   settings: AppSettings;
+  positions: Position[];
 
   // UI State
   selectedDate: string;
@@ -63,7 +71,12 @@ interface ScheduleState {
     options?: {
       preserveLocked?: boolean;
       preserveManual?: boolean;
-      startDay?: number;
+      /** Bu ayın başlangıç noktası (yalnızca dönemin ilk ayı için anlamlı). */
+      startPoint?: StartPoint;
+      /** Bugünün gün numarası (startPoint = 'today'). */
+      todayDay?: number;
+      /** Başlangıç gününün döngüdeki yeri (0 tabanlı). */
+      startCycleIndex?: number;
     }
   ) => { generated: number; skipped: number };
 
@@ -83,6 +96,13 @@ interface ScheduleState {
 
   // Actions - Settings
   updateSettings: (partial: Partial<AppSettings>) => void;
+
+  // Actions - Positions (Görev / Bölüm)
+  savePosition: (position: Position) => void;
+  /** Hiç kullanılmamışsa siler, kullanılmışsa arşivler. 'deleted' | 'archived' döner. */
+  removePosition: (id: string) => 'deleted' | 'archived';
+  /** Varsayılan görevi bir tarihten itibaren değiştirir (geçmiş değişmez). */
+  setDefaultPosition: (positionId: string | null, fromDate: string) => void;
 
   // Actions - UI
   setSelectedDate: (date: string) => void;
@@ -114,6 +134,7 @@ const initialShiftTypes = initialRepo.getShiftTypes();
 const initialTemplates = initialRepo.getTemplates();
 const initialPlannedDays = initialRepo.getAllPlannedDays();
 const initialSettings = initialRepo.getSettings();
+const initialPositions = initialRepo.getPositions();
 startupMark(
   `store hydrate: done (${initialShiftTypes.length} shifts, ` +
     `${initialTemplates.length} templates, ` +
@@ -126,6 +147,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   templates: initialTemplates,
   plannedDays: initialPlannedDays,
   settings: initialSettings,
+  positions: initialPositions,
   selectedDate: getTodayISO(),
   viewYear: getCurrentYearMonth().year,
   viewMonth: getCurrentYearMonth().month,
@@ -145,6 +167,7 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
       templates: repo.getTemplates(),
       plannedDays: repo.getAllPlannedDays(),
       settings: repo.getSettings(),
+      positions: repo.getPositions(),
       isLoading: false,
     });
   },
@@ -204,12 +227,13 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     const {
       preserveLocked = true,
       preserveManual = true,
-      startDay = 1,
+      startPoint = 'month_start',
+      todayDay,
+      startCycleIndex,
     } = options;
     const state = get();
     const repo = getRepository();
 
-    // Get active template
     const activeTemplate = state.templates.find(
       (t) => t.id === state.settings.activeTemplateId
     );
@@ -218,73 +242,52 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
       return { generated: 0, skipped: 0 };
     }
 
-    // Calculate phase offset
-    let phaseOffset = 0;
+    // Önceki ayın son günü — local-date based ISO string (toISOString UTC
+    // kullanır ve TR'de tarihi kaydırıp döngü sürekliliğini bozar).
+    const prevDay = state.plannedDays[getPreviousMonthLastDay(year, month)] ?? null;
 
-    if (startDay > 1) {
-      // "Bugünden" modu: Yeni şablon her zaman index 0'dan başlar
-      // Önceki günün cycleIndex'i eski şablona ait olabilir, bu yüzden kullanmıyoruz
-      // Kullanıcı yeni şablon seçip "Bugünden" dediğinde, şablonun başından başlamak istiyor
-      phaseOffset = 0;
-    } else {
-      // Starting from day 1, look at last day of previous month.
-      // Use local-date based ISO string — toISOString() uses UTC and
-      // shifts the date by the timezone offset (breaks cycle continuity in TR).
-      const prevDateStr = getPreviousMonthLastDay(year, month);
-      const prevDay = state.plannedDays[prevDateStr];
-      phaseOffset = calculatePhaseForNewMonth(
-        activeTemplate,
-        prevDay?.shiftCode ?? null,
-        prevDay?.cycleIndex // Pass the exact cycle index for accurate continuity
+    const segments = planMonthSegments({
+      year,
+      month,
+      template: activeTemplate,
+      startPoint,
+      todayDay,
+      startCycleIndex,
+      prevDay,
+    });
+
+    const newDays: PlannedDay[] = [];
+    let totalDays = 0;
+    for (const segment of segments) {
+      totalDays += getDaysInRange(segment.startDate, segment.endDate).length;
+      newDays.push(
+        ...generateDays(
+          activeTemplate,
+          {
+            templateId: activeTemplate.id,
+            startDate: segment.startDate,
+            endDate: segment.endDate,
+            phaseOffset: segment.phaseOffset,
+            preserveLocked,
+            preserveManual,
+          },
+          state.plannedDays,
+          state.shiftTypes
+        )
       );
     }
 
-    // Calculate date range
-    const startDate = `${year}-${String(month).padStart(2, '0')}-${String(startDay).padStart(2, '0')}`;
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-
-    // Generate days
-    const newDays = generateDays(
-      activeTemplate,
-      {
-        templateId: activeTemplate.id,
-        startDate,
-        endDate,
-        phaseOffset,
-        preserveLocked,
-        preserveManual,
-      },
-      state.plannedDays,
-      state.shiftTypes
-    );
-
-    // Save to repository
     repo.setPlannedDays(newDays);
 
-    // Update state
     const updatedDays = { ...state.plannedDays };
     for (const day of newDays) {
       updatedDays[day.date] = day;
     }
     set({ plannedDays: updatedDays });
 
-    // Calculate preview for stats
-    const preview = previewGeneration(
-      {
-        templateId: activeTemplate.id,
-        startDate,
-        endDate,
-        phaseOffset,
-        preserveLocked,
-        preserveManual,
-      },
-      state.plannedDays
-    );
-
     return {
       generated: newDays.length,
-      skipped: preview.totalDays - newDays.length,
+      skipped: totalDays - newDays.length,
     };
   },
 
@@ -431,6 +434,40 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
     set((state) => ({
       settings: { ...state.settings, ...partial },
     }));
+  },
+
+  // ============================================
+  // POSITIONS (Görev / Bölüm)
+  // ============================================
+
+  savePosition: (position: Position) => {
+    const repo = getRepository();
+    repo.setPosition(position);
+    set({ positions: repo.getPositions() });
+  },
+
+  removePosition: (id: string) => {
+    const state = get();
+    const repo = getRepository();
+    // Kullanılmış görev geçmiş kayıtlarda görünmeye devam etsin diye silinmez.
+    if (isPositionUsed(id, state.plannedDays, state.settings.defaultPositionHistory)) {
+      const existing = state.positions.find((p) => p.id === id);
+      if (existing) repo.setPosition({ ...existing, archived: true });
+      set({ positions: repo.getPositions() });
+      return 'archived';
+    }
+    repo.deletePosition(id);
+    set({ positions: repo.getPositions() });
+    return 'deleted';
+  },
+
+  setDefaultPosition: (positionId: string | null, fromDate: string) => {
+    const history = setDefaultPositionFrom(
+      get().settings.defaultPositionHistory,
+      positionId,
+      fromDate
+    );
+    get().updateSettings({ defaultPositionHistory: history });
   },
 
   // ============================================

@@ -180,7 +180,10 @@ export default function HomeScreen() {
     // Decide which insight to show
     if (consecutiveWork >= 3) {
       return {
-        message: `${consecutiveWork} gün üst üste çalışıyorsun`,
+        // Seri uzunluğu ile bugünün serideki yeri ayrı ayrı yazılır; eski
+        // metin ("N gün üst üste çalışıyorsun") toplam seriyi "kaç gündür"
+        // gibi gösteriyordu.
+        message: `${consecutiveWork} günlük serinin ${dayInStreak}. günü`,
         icon: '💪',
         subMessage: motivation,
       };

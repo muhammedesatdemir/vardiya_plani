@@ -2,7 +2,8 @@
  * CalendarActions Component
  *
  * Bottom action area - integrated with calendar, not a separate block.
- * Single "Ay Olustur" button with subtle, modern design.
+ * Primary "Ay Oluştur" button + secondary "Toplu Değiştir" (tarih aralığı
+ * revizyonu) button.
  */
 
 import { View, Text, StyleSheet, Platform } from 'react-native';
@@ -12,9 +13,10 @@ import { PressableScale } from '../ui';
 
 interface CalendarActionsProps {
   onGenerate: () => void;
+  onRevise: () => void;
 }
 
-export function CalendarActions({ onGenerate }: CalendarActionsProps) {
+export function CalendarActions({ onGenerate, onRevise }: CalendarActionsProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -28,6 +30,20 @@ export function CalendarActions({ onGenerate }: CalendarActionsProps) {
         },
       ]}
     >
+      <View style={styles.row}>
+      <PressableScale
+        style={[
+          styles.secondaryButton,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+        onPress={onRevise}
+        borderRadius={14}
+        pressedScale={0.98}
+        rippleColor="rgba(59,130,246,0.10)"
+        accessibilityLabel="Tarih aralığını toplu değiştir"
+      >
+        <Text style={[styles.secondaryText, { color: colors.text }]}>Toplu Değiştir</Text>
+      </PressableScale>
       <PressableScale
         style={styles.button}
         onPress={onGenerate}
@@ -42,6 +58,7 @@ export function CalendarActions({ onGenerate }: CalendarActionsProps) {
         </View>
         <Text style={styles.buttonText}>Ay Oluştur</Text>
       </PressableScale>
+      </View>
     </View>
   );
 }
@@ -51,7 +68,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
   },
+  row: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  secondaryButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 15,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: Platform.OS === 'android' ? 'hidden' : 'visible',
+  },
+  secondaryText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
   button: {
+    flex: 1.3,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

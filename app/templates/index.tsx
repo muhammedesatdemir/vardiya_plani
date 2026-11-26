@@ -24,16 +24,11 @@ function getTemplateDisplayInfo(
   const offDays = steps.filter((code) => isOffCode(code)).length;
   const workDays = cycleLength - offDays;
 
+  // Adım kodundan okunur ad: izin günleri tek "İzin" olarak gruplanır.
   const getShiftName = (code: string): string => {
     if (isOffCode(code)) return 'İzin';
     const shift = shiftTypes.find((s) => s.code === code);
-    if (!shift) return code;
-    const n = shift.name.toLowerCase();
-    if (n.includes('sabah') || n.includes('morning')) return 'Sabah';
-    if (n.includes('öğle') || n.includes('ogle') || n.includes('afternoon')) return 'Öğle';
-    if (n.includes('akşam') || n.includes('aksam') || n.includes('evening')) return 'Akşam';
-    if (n.includes('gece') || n.includes('night')) return 'Gece';
-    return shift.shortName || code;
+    return shift?.name || code;
   };
 
   const groups: { name: string; count: number }[] = [];
@@ -57,7 +52,7 @@ function getTemplateDisplayInfo(
   }
 
   const pattern = groups
-    .map((g) => `${g.count} ${g.name.toLowerCase()}`)
+    .map((g) => `${g.count} ${g.name.toLocaleLowerCase('tr-TR')}`)
     .join(' → ');
 
   const trimmed = name.trim();
