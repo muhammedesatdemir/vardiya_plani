@@ -15,8 +15,8 @@ on a monthly calendar. All data is stored locally on the device; there is no
 login, no cloud sync, and no backend.
 
 The application source lives directly in the repository root (`app/`, `src/`,
-`assets/`, plus the Expo/native config files). A prebuilt native Android
-project lives under `android/`.
+`assets/`, plus the Expo/native config files). `android/` is git-ignored;
+EAS regenerates it from `app.json` (CNG).
 
 - **Product name:** Vardiya Planı
 - **Developer brand:** Demrivo
@@ -41,9 +41,9 @@ project lives under `android/`.
   record per-day overtime / shortage minutes, and mark the day as "locked"
   so generation/revision will skip it.
 - Lets the user customize the default start/end time of the working shift
-  types (Sabah, Öğle, Gece) on a dedicated "Vardiya Saatleri" screen.
-- Lets the user manage program templates (4 system defaults are shipped as
-  `BYG-A1`, `BYG-B1`, `BYG-C1`, `BYG-D1`; users can add, edit and delete
+  types (Sabah, Öğle, Gece, Nöbet, Mesai…) on a dedicated "Vardiya Saatleri" screen.
+- Lets the user manage program templates (8 system defaults are shipped:
+  a 4-crew 8-day cycle, 24/48, 12/24, 5+2, 6+1; users can add, edit and delete
   templates).
 - Shows a monthly "Mesai Özeti" (overtime / shortage totals) and a
   "Aylık Notlar" list, both driven by a shared month picker.
@@ -96,7 +96,8 @@ The following features are present in the source tree.
 - Today gets a highlighted border; holidays get a subtle red underline
   under the day number; days with a note get a small dot indicator and
   locked days get a small lock indicator.
-- Action footer (`CalendarActions`) with a "Generate" button.
+- Action footer (`CalendarActions`) with "Ay Oluştur" and "Toplu Değiştir"
+  (range revision) buttons.
 
 ### Day edit screen (`app/day/[date].tsx`)
 - Validates the `date` route parameter against the ISO `YYYY-MM-DD`
@@ -125,7 +126,8 @@ The following features are present in the source tree.
   still take precedence via `getEffectiveShiftTime`.
 
 ### Generate month (`app/generate.tsx`)
-- Picks a target month and a start point (`month_start` or `today`).
+- Picks a target month and a start point (`month_start`, `today` or
+  `week_start`), plus "which day of the cycle" when relevant.
 - Range presets: this month, next 3 months, next 6 months, until year end.
 - Starts from the active template; shows a human-readable summary of the
   template pattern.
@@ -173,6 +175,10 @@ Four user-visible shift types plus two internal OFF variants:
 | OFF    | Off   | —           | `#94A3B8`       | no      | no        |
 | OFF1   | Off   | —           | `#94A3B8`       | no      | no        |
 | OFF2   | Off   | —           | `#94A3B8`       | no      | no        |
+| 2424   | Nöbet      | 08:00–08:00 (24 s) | `#7C3AED` | yes | yes |
+| 0820   | Gündüz 12s | 08:00–20:00        | `#0D9488` | yes | no |
+| 2008   | Gece 12s   | 20:00–08:00        | `#4338CA` | yes | yes |
+| 0830   | Mesai      | 08:30–17:30        | `#0284C7` | yes | no |
 
 `OFF1` and `OFF2` are stored as distinct codes so the cycle can
 differentiate between the first and second off-day in a rotation, but the
@@ -184,14 +190,17 @@ migration that upgrades users who installed before the palette was
 tightened.
 
 ### Default program templates (`DEFAULT_TEMPLATES`)
-All four have `cycleLength: 8`:
+Four crew variants of the same 8-day cycle (internal names `BYG-*`; the UI
+shows "8 Gün Döngü · A/B/C/D Ekibi" via `src/utils/templateDisplay.ts`):
 
-- **BYG-A1** — `OFF1, OFF2, 0715, 0715, 1523, 1523, 2307, 2307`
-- **BYG-B1** — `2307, OFF1, OFF2, 0715, 0715, 1523, 1523, 2307`
-- **BYG-C1** — `OFF2, 0715, 0715, 1523, 1523, 2307, 2307, OFF1`
-- **BYG-D1** — `0715, 1523, 1523, 2307, 2307, OFF1, OFF2, 0715`
+- **A** — `OFF1, OFF2, 0715, 0715, 1523, 1523, 2307, 2307`
+- **B** — `2307, OFF1, OFF2, 0715, 0715, 1523, 1523, 2307`
+- **C** — `OFF2, 0715, 0715, 1523, 1523, 2307, 2307, OFF1`
+- **D** — `0715, 1523, 1523, 2307, 2307, OFF1, OFF2, 0715`
 
-`BYG-A1` is the active template on first run.
+v1.1 (1.3.0) presets: **24/48 Nöbet** (`2424, OFF1, OFF2`),
+**12/24 Gündüz-Gece** (`0820, 2008, OFF`), **5+2 Ofis** (5 × `0830`, `OFF1, OFF2`),
+**6+1 Sanayi** (6 × `0830`, `OFF`). Crew A is active on first run.
 
 ### Scheduling engine (`src/services/schedulingEngine.ts`)
 - `generateDays` — produces planned days for a date range, honouring
@@ -219,8 +228,9 @@ Domain rules encoded in the engine:
   preserved by default.
 - Cycle continuity across months is driven by `cycleIndex`, which is
   saved on every generated/revised day.
-- Overtime and shortage are tracked **separately** — they are never netted
-  against each other, and the app does no wage/net-hours calculation.
+- Overtime and shortage are tracked **separately** — they are never netted.
+- Personal records (note, overtime, rate, position) are never dropped by
+  automatic operations.
 
 ### Persistence (`src/repositories/`)
 - `IScheduleRepository` (`types.ts`) — a fully synchronous repository
@@ -240,8 +250,8 @@ Domain rules encoded in the engine:
 - `index.ts` wires `getRepository()` to `getFileRepository()` for the
   app; tests use the memory variant directly.
 
-The stored JSON has a `version: 1` field for forward compatibility; no
-schema migration code is currently required beyond the color migration.
+The stored JSON carries `version: 2`; schema migrations are pure, tested
+functions in `src/repositories/migrations.ts`.
 
 ### State management (`src/stores/scheduleStore.ts`)
 - Zustand store that is **hydrated synchronously at module load** from
@@ -291,26 +301,53 @@ schema migration code is currently required beyond the color migration.
   vs. shift default), `parseHM` / `isValidHM` / `formatHM`,
   `normalizeCustomTime`, `isOvernightFromHM`.
 - `src/utils/duration.ts` — `minutesToHM` / `hmToMinutes`,
-  `formatDurationTR` ("2 saat 30 dakika"), and `sumMonthDurations` which
-  totals a month's overtime and shortage separately.
+  `formatDurationTR` ("2 saat 30 dakika"). Monthly totals are computed by
+  `summarizeMonthPay` in `overtimePay.ts`.
 - `src/components/ui/TimeInput.tsx` — the shared `HH:mm` entry control and
   its `normalizeTimeString` paste-normalizer, reused by the day editor and
   the shift-times screen.
 
 ### Holidays (`src/constants/holidays.ts`)
-A static list of Turkish public holidays (2026) with `getHolidayName` /
-`isHoliday` helpers. This is display-only metadata for the calendar and
-day detail; it does not influence scheduling. Islamic holiday dates change
-yearly and are flagged in the file as needing verification before release.
+Per-year (`HOLIDAYS_BY_YEAR`) Turkish public holidays for 2026–2027 with
+`getHolidayName` / `isHoliday` / `isFullDayHoliday`. Eves are marked
+`halfDay`; two holidays on one date are supported. Religious holiday dates
+are verified against the Diyanet calendar. Holidays never affect scheduling;
+the overtime summary counts full-day holidays worked.
 
 ### Export format
-CSV with UTF-8 BOM and Turkish-localized column headers; quoting is
-applied to notes so embedded commas/quotes do not break parsing. The
+`src/utils/csvExport.ts`: UTF-8 BOM, semicolon (`;`) separated (Turkish
+Excel), every cell escaped per RFC 4180. Columns: Tarih, Gün, Vardiya, Saat
+Başlangıç, Saat Bitiş (per-day time included), Fazla Mesai (dk), Mesai Oranı
+(%), Eksik Saat (dk), Görev, Not, Korumalı. The cached copy is deleted after
+sharing and on "Tüm Verileri Sil". The
 filename uses the local date (not UTC) so that "today" matches the user's
 timezone.
 
+
+### v1.1 (1.3.0) additions
+- **Overtime pay** (`src/utils/overtimePay.ts`, `app/overtime-settings.tsx`):
+  per-day rate (150% / 200% / custom), pay-equivalent hours, full-day public
+  holiday work days (eves excluded), optional approximate amount from a dated
+  net salary / hourly wage history (net ÷ 225; no tax engine). Overtime and
+  shortage are still never netted; amounts and salary are never written to CSV.
+- **Positions** (`src/utils/positions.ts`, `app/positions.tsx`,
+  `app/position-history.tsx`): user-defined positions, a dated default
+  position plus per-day exceptions, and a position history screen.
+- **Personal record protection** (`carryPersonalRecords`): generation and
+  revision never drop note, overtime, rate or position; per-day custom time
+  survives only if the shift code is unchanged.
+- **Start points**: `month_start`, `today`, `week_start`, plus a "which day
+  of the cycle" picker (`planMonthSegments`).
+- **24-hour shifts**: start = end (`isFullDayShift`).
+- **Migration** (`src/repositories/migrations.ts`): data version 1 → 2, adds
+  new presets/shift types once, strips legacy setting fields.
+- **Layout**: home and calendar scroll; font scale capped in dense areas
+  (`src/constants/typography.ts`).
+- **Android permissions**: `app.json` → `blockedPermissions` removes
+  SYSTEM_ALERT_WINDOW, storage and VIBRATE (INTERNET stays).
+
 ### Tests
-Four Vitest suites (`environment: 'node'`), **99 tests** in total:
+11 Vitest suites (`environment: 'node'`), **206 tests** (`src/**/*.test.ts`), e.g.:
 - `src/services/schedulingEngine.test.ts`
 - `src/repositories/fileRepository.test.ts` — `FileRepository` is exercised
   through the shared interface via the in-memory path.
@@ -338,6 +375,9 @@ vp/
 │  ├─ generate.tsx                  # generate a month from template
 │  ├─ revise.tsx                    # revise a date range
 │  ├─ shift-times.tsx               # customize default shift times
+│  ├─ overtime-settings.tsx            # overtime rate + salary
+│  ├─ positions.tsx                    # positions list
+│  ├─ position-history.tsx             # position history
 │  └─ templates/
 │     ├─ index.tsx                  # template list
 │     └─ [id].tsx                   # template detail / edit
@@ -357,10 +397,11 @@ vp/
 │  ├─ services/schedulingEngine.ts
 │  ├─ stores/scheduleStore.ts       # Zustand store (module-load hydration)
 │  ├─ types/index.ts                # domain types
-│  └─ utils/                        # date, turkish, duration, shiftTime,
+│  └─ utils/                        # date, turkish, duration, shiftTime, csvExport,
+│                                   #   overtimePay, positions, templateDisplay,
 │                                   #   splashController, startupTimer
 ├─ assets/                          # icons, splash, store graphics
-├─ android/                         # prebuilt native Android project
+├─ android/                         # git-ignored; generated by EAS/prebuild
 ├─ app.json                         # Expo config (name, icons, plugins)
 ├─ eas.json                         # EAS build profiles
 ├─ babel.config.js
@@ -416,8 +457,8 @@ Requirements:
 - Expo CLI is invoked through `npx expo` / `npx eas`.
 - For native Android builds: Android SDK installed; see
   [android-sdk-setup-note.md](android-sdk-setup-note.md) (Turkish) for
-  `local.properties` and `ANDROID_HOME` setup. A prebuilt `android/`
-  project is already checked in.
+  `local.properties` and `ANDROID_HOME` setup. `android/` is not in the repo;
+  EAS generates it from `app.json`. Locally: `npx expo prebuild --clean`.
 
 ---
 
@@ -447,13 +488,14 @@ npm run build:all:preview         # both platforms, preview profile
 
 Basic in-app flow once launched:
 
-1. On first start, `BYG-A1` is the active template and there are no
+1. On first start, "8 Gün Döngü · A Ekibi" is the active template and there are no
    planned days; the home screen shows the "create plan" CTA.
 2. Tap **Plan Oluştur** to open the Generate screen, pick a range
    preset and a start point, then confirm — the month gets filled.
 3. The Calendar tab shows the month in a grid; tapping any day opens the
    day edit modal (shift, per-day time, overtime/shortage, note, lock).
-4. Use the Revise screen for range changes, the Templates screen to
+4. Use "Toplu Değiştir" on the Calendar for range changes, Settings →
+   Mesai Hesabı for overtime rate and salary, Görev / Bölümlerim for positions, the Templates screen to
    manage templates, the Vardiya Saatleri screen to change default shift
    times, and Settings to export CSV, switch theme, or wipe everything.
 5. On the home screen, **Mesai Özeti** and **Aylık Notlar** open bottom
@@ -482,11 +524,9 @@ Basic in-app flow once launched:
 - **App settings** (runtime, stored locally; see
   [src/types/index.ts](src/types/index.ts)):
   - `activeTemplateId`
-  - `weekStartsOnMonday` (default `true`)
   - `theme` (`light` | `dark`)
-  - `showOffVariants` (whether `OFF1`/`OFF2` are displayed separately; off
-    by default — the UI collapses them into one "Off")
-  - `onboardingDone`
+  - `defaultOvertimeRate`, `salaryHistory`, `defaultPositionHistory`
+    (optional)
 
 There are no environment variables, `.env` files, or remote endpoints
 involved at runtime.
@@ -539,8 +579,10 @@ Layered, one-way data flow:
 - `PlannedDay` — `date (ISO), shiftCode, isLocked, source
   ('generated' | 'manual' | 'revised'), templateId, note, cycleIndex?,
   customStartTime?, customEndTime?, overtimeMinutes?, shortageMinutes?`.
-- `AppSettings` — `activeTemplateId, weekStartsOnMonday, theme,
-  showOffVariants, onboardingDone`.
+- `AppSettings` — `activeTemplateId, theme, defaultOvertimeRate?,
+  salaryHistory?, defaultPositionHistory?`.
+- `PlannedDay` also carries `overtimeRate?` and `positionId?`; `Position`,
+  `SalaryEntry` and `DefaultPositionEntry` are new types.
 - `GenerateOptions` / `GenerateResult` / `RevisionOptions` drive the
   engine.
 - `MonthlySummary` / `ShiftCount` are defined for monthly aggregation.
@@ -567,7 +609,7 @@ Layered, one-way data flow:
 
 ### Generating a month
 
-1. User opens Generate, picks a start point (`month_start` or `today`)
+1. User opens Generate, picks a start point (`month_start`, `today` or `week_start`)
    and a range preset.
 2. The store's `generateMonth` resolves the active template, derives a
    `phaseOffset` via `calculatePhaseForNewMonth` using the previous
@@ -603,8 +645,7 @@ Layered, one-way data flow:
 ### Exporting CSV
 
 1. Settings → Verileri Dışa Aktar.
-2. `generateExcelContent()` assembles a BOM-prefixed CSV with Turkish
-   headers, localized weekday names, and quoted notes.
+2. `buildScheduleCsv()` (`src/utils/csvExport.ts`) builds the CSV text.
 3. The file is written to `Paths.cache/vardiya-plani-<local-date>.csv`
    and displayed by `Sharing.shareAsync`.
 
@@ -628,27 +669,17 @@ A shift is overnight iff its `startHour > endHour` (checked by
   runtime locale switch beyond the system locale used by Intl.
 - **OFF1 / OFF2 as internals.** These exist to keep the rotation cycle
   distinguishable but are hidden from the day-edit picker; the active
-  UI shows a single "Off" entry. `showOffVariants` is declared in
-  settings but no UI surface toggles it in the current screens.
+  UI shows a single "Off" entry.
 - **Overtime / shortage are not netted.** Per-day `overtimeMinutes` and
-  `shortageMinutes` are tracked and summed separately; the app
-  intentionally does no wage or net-hours calculation.
-- **Holidays are display-only and 2026-scoped.** `holidays.ts` only
-  contains 2026 dates; Islamic holiday dates are flagged as needing
-  official verification. Holidays never affect scheduling.
+  `shortageMinutes` are tracked and summed separately; pay amounts
+  are approximate only (from net salary; no tax engine).
+- **Holidays cover 2026–2027.** New years must be added to
+  `HOLIDAYS_BY_YEAR`. Holidays never affect scheduling.
 - **Defaults cannot always be removed.** `DEFAULT_SHIFT_TYPES` and
   `DEFAULT_TEMPLATES` are re-seeded by `initializeDefaults()` when the
   respective list is empty. Deleting a user-created template works;
   wiping defaults is done via "Tüm Verileri Sil" (which restores them).
-- **No onboarding flow.** `settings.onboardingDone` exists in the type
-  and default settings but no onboarding screen is wired up in the
-  current routes.
-- **Week start.** `settings.weekStartsOnMonday` defaults to `true` and
-  the calendar is rendered Monday-first by the month-grid builder; there
-  is no in-UI toggle that changes this at runtime.
-- **Version string in About is hard-coded.** The Settings → Hakkında
-  card shows a fixed version string that is not read from `app.json`, so
-  it must be updated by hand when the app version changes.
+- **No onboarding flow.** The calendar is always Monday-first.
 - **Native build prerequisites.** For `expo run:android`, the Android
   SDK must be configured (see
   [android-sdk-setup-note.md](android-sdk-setup-note.md)).
@@ -666,10 +697,6 @@ A shift is overnight iff its `startHour > endHour` (checked by
 - Store hydration is synchronous on purpose: the store reads the file
   at module load so that the first render is already populated and the
   native splash can be dismissed as soon as the first screen paints.
-- Legacy reference: `android-sdk-setup-note.md` mentions
-  `react-native-mmkv`; the app no longer uses MMKV — persistence is the
-  single-JSON-file `FileRepository` described above. The note's SDK-setup
-  steps still apply for local native builds.
 
 ---
 

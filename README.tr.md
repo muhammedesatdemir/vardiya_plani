@@ -17,8 +17,8 @@ düzenlemesini sağlar. Tüm veriler yalnızca cihazda saklanır; giriş, bulut
 senkronizasyonu veya herhangi bir backend yoktur.
 
 Uygulama kaynak kodu doğrudan depo kök dizinindedir (`app/`, `src/`,
-`assets/` ve Expo/native yapılandırma dosyaları). Önceden üretilmiş bir
-native Android projesi `android/` klasöründe yer alır.
+`assets/` ve Expo/native yapılandırma dosyaları). `android/` klasörü git dışındadır;
+EAS build onu `app.json`'dan yeniden üretir (CNG).
 
 - **Ürün adı:** Vardiya Planı
 - **Geliştirici markası:** Demrivo
@@ -42,11 +42,11 @@ native Android projesi `android/` klasöründe yer alır.
   özel başlangıç/bitiş saati (sabit `HH:mm` formatlı giriş ile), not
   ekleme, o güne özel fazla mesai / eksik saat kaydetme ve günü "kilitli"
   işaretleme (otomatik işlemler bu günü atlar).
-- Çalışma vardiyalarının (Sabah, Öğle, Gece) varsayılan başlangıç/bitiş
-  saatlerini, ayrı bir "Vardiya Saatleri" ekranından özelleştirmeye izin
+- Çalışma vardiyalarının (Sabah, Öğle, Gece, Nöbet, Mesai…) varsayılan
+  başlangıç/bitiş saatlerini, ayrı bir "Vardiya Saatleri" ekranından özelleştirmeye izin
   verir.
-- Program şablonlarını yönetmeye imkân tanır (4 hazır sistem şablonu
-  gelir: `BYG-A1`, `BYG-B1`, `BYG-C1`, `BYG-D1`; kullanıcı yeni şablon
+- Program şablonlarını yönetmeye imkân tanır (8 hazır sistem şablonu
+  gelir: 4 ekipli 8 günlük döngü, 24/48, 12/24, 5+2, 6+1; kullanıcı yeni şablon
   ekleyebilir, düzenleyebilir, silebilir).
 - Aylık bir "Mesai Özeti" (fazla mesai / eksik saat toplamları) ve bir
   "Aylık Notlar" listesi gösterir; ikisi de ortak bir ay seçicisiyle
@@ -100,7 +100,8 @@ Aşağıdaki özellikler kaynak ağacında mevcuttur.
 - Bugün vurgulu bir kenarlık alır; tatiller gün numarasının altında ince
   bir kırmızı çizgi alır; notu olan günlerde küçük bir nokta, kilitli
   günlerde küçük bir kilit göstergesi belirir.
-- Alt işlem çubuğu (`CalendarActions`) bir "Oluştur" butonu içerir.
+- Alt işlem çubuğu (`CalendarActions`) "Ay Oluştur" ve "Toplu Değiştir"
+  (tarih aralığı revizyonu) butonlarını içerir.
 
 ### Gün düzenleme ekranı (`app/day/[date].tsx`)
 - Render etmeden önce `date` rota parametresini ISO `YYYY-MM-DD`
@@ -130,8 +131,8 @@ Aşağıdaki özellikler kaynak ağacında mevcuttur.
   yine `getEffectiveShiftTime` üzerinden önceliklidir.
 
 ### Ay oluştur (`app/generate.tsx`)
-- Bir hedef ay ve bir başlangıç noktası seçer (`month_start` veya
-  `today`).
+- Bir hedef ay ve bir başlangıç noktası seçer (`month_start`, `today`
+  veya `week_start`) ve gerekirse "döngünün kaçıncı günü".
 - Aralık ön ayarları: bu ay, sonraki 3 ay, sonraki 6 ay, yıl sonuna kadar.
 - Aktif şablondan başlar; şablon deseninin okunabilir bir özetini
   gösterir.
@@ -180,6 +181,10 @@ Kullanıcıya görünür dört vardiya tipi ve iki dahili OFF varyantı:
 | OFF    | Off   | —           | `#94A3B8`         | hayır   | hayır      |
 | OFF1   | Off   | —           | `#94A3B8`         | hayır   | hayır      |
 | OFF2   | Off   | —           | `#94A3B8`         | hayır   | hayır      |
+| 2424   | Nöbet      | 08:00–08:00 (24 s) | `#7C3AED` | evet | evet |
+| 0820   | Gündüz 12s | 08:00–20:00        | `#0D9488` | evet | hayır |
+| 2008   | Gece 12s   | 20:00–08:00        | `#4338CA` | evet | evet |
+| 0830   | Mesai      | 08:30–17:30        | `#0284C7` | evet | hayır |
 
 `OFF1` ve `OFF2` ayrı kodlar olarak saklanır, böylece döngü bir
 rotasyondaki birinci ve ikinci izin gününü ayırt edebilir; ancak arayüz
@@ -190,14 +195,17 @@ kuran kullanıcıları yükselten `FileRepository` migrasyonunun kullandığı
 eski renk değerlerini de tutar (`LEGACY_SABAH_COLOR`, `LEGACY_OFF_COLOR`).
 
 ### Varsayılan program şablonları (`DEFAULT_TEMPLATES`)
-Dördünün de `cycleLength: 8`:
+Aynı 8 günlük döngünün dört ekip varyantı (iç adları `BYG-*`; ekranda
+`src/utils/templateDisplay.ts` ile "8 Gün Döngü · A/B/C/D Ekibi" gösterilir):
 
-- **BYG-A1** — `OFF1, OFF2, 0715, 0715, 1523, 1523, 2307, 2307`
-- **BYG-B1** — `2307, OFF1, OFF2, 0715, 0715, 1523, 1523, 2307`
-- **BYG-C1** — `OFF2, 0715, 0715, 1523, 1523, 2307, 2307, OFF1`
-- **BYG-D1** — `0715, 1523, 1523, 2307, 2307, OFF1, OFF2, 0715`
+- **A** — `OFF1, OFF2, 0715, 0715, 1523, 1523, 2307, 2307`
+- **B** — `2307, OFF1, OFF2, 0715, 0715, 1523, 1523, 2307`
+- **C** — `OFF2, 0715, 0715, 1523, 1523, 2307, 2307, OFF1`
+- **D** — `0715, 1523, 1523, 2307, 2307, OFF1, OFF2, 0715`
 
-İlk açılışta aktif şablon `BYG-A1`'dir.
+v1.1 (1.3.0) hazır şablonları: **24/48 Nöbet** (`2424, OFF1, OFF2`),
+**12/24 Gündüz-Gece** (`0820, 2008, OFF`), **5+2 Ofis** (5 × `0830`, `OFF1, OFF2`),
+**6+1 Sanayi** (6 × `0830`, `OFF`). İlk açılışta aktif şablon A ekibidir.
 
 ### Planlama motoru (`src/services/schedulingEngine.ts`)
 - `generateDays` — bir tarih aralığı için planlı günler üretir,
@@ -224,8 +232,8 @@ Motorda kodlanmış alan kuralları:
   varsayılan olarak korunur.
 - Aylar arası döngü sürekliliği, her üretilen/revize edilen güne kaydedilen
   `cycleIndex` ile sağlanır.
-- Fazla mesai ve eksik saat **ayrı** tutulur — birbirinden mahsup edilmez
-  ve uygulama hiçbir net mesai/ücret hesabı yapmaz.
+- Fazla mesai ve eksik saat **ayrı** tutulur — birbirinden mahsup edilmez.
+- Kişisel kayıtlar (not, mesai, oran, görev) otomatik işlemlerde silinmez.
 
 ### Kalıcılık (`src/repositories/`)
 - `IScheduleRepository` (`types.ts`) — planlı günleri, vardiya tiplerini,
@@ -246,8 +254,8 @@ Motorda kodlanmış alan kuralları:
 - `index.ts`, uygulama için `getRepository()`'yi `getFileRepository()`'ye
   bağlar; testler doğrudan bellek varyantını kullanır.
 
-Saklanan JSON, ileri uyumluluk için bir `version: 1` alanı taşır; renk
-migrasyonu dışında şu an bir şema migrasyon kodu gerekmiyor.
+Saklanan JSON `version: 2` taşır; şema geçişleri saf fonksiyon olarak
+`src/repositories/migrations.ts` içindedir ve testlidir.
 
 ### Durum yönetimi (`src/stores/scheduleStore.ts`)
 - **Modül yüklenirken senkron olarak** dosya deposundan hidre edilen bir
@@ -297,27 +305,52 @@ migrasyonu dışında şu an bir şema migrasyon kodu gerekmiyor.
   vardiya varsayılanı), `parseHM` / `isValidHM` / `formatHM`,
   `normalizeCustomTime`, `isOvernightFromHM`.
 - `src/utils/duration.ts` — `minutesToHM` / `hmToMinutes`,
-  `formatDurationTR` ("2 saat 30 dakika") ve bir ayın fazla mesaisi ile
-  eksik saatini ayrı ayrı toplayan `sumMonthDurations`.
+  `formatDurationTR` ("2 saat 30 dakika"). Aylık toplamlar `overtimePay.ts`
+  içindeki `summarizeMonthPay` ile yapılır.
 - `src/components/ui/TimeInput.tsx` — ortak `HH:mm` giriş bileşeni ve
   yapıştırma normalizasyonu yapan `normalizeTimeString`; gün düzenleyici
   ile vardiya saatleri ekranı tarafından yeniden kullanılır.
 
 ### Tatiller (`src/constants/holidays.ts`)
-Türkiye resmi tatillerinin (2026) statik bir listesi; `getHolidayName` /
-`isHoliday` yardımcıları ile. Bu yalnızca takvim ve gün detayı için
-gösterim amaçlı meta veridir; planlamayı etkilemez. İslami bayram
-tarihleri her yıl değişir ve dosyada yayından önce doğrulanması gerektiği
-belirtilmiştir.
+Yıl bazlı (`HOLIDAYS_BY_YEAR`) 2026–2027 Türkiye resmî tatilleri;
+`getHolidayName` / `isHoliday` / `isFullDayHoliday`. Arifeler `halfDay`
+olarak işaretlidir, aynı güne iki tatil desteklenir. Bayram tarihleri Diyanet
+takvimiyle doğrulanmıştır. Planlamayı etkilemez; Mesai Özeti tam gün
+tatilde çalışılan günleri sayar.
 
 ### Dışa aktarma formatı
-UTF-8 BOM'lu ve Türkçe yerelleştirilmiş sütun başlıklarına sahip CSV;
-notlara, gömülü virgül/tırnaklar ayrıştırmayı bozmasın diye tırnaklama
-uygulanır. Dosya adı yerel tarihi kullanır (UTC değil), böylece "bugün"
+`src/utils/csvExport.ts`: UTF-8 BOM'lu, noktalı virgül (`;`) ayırıcılı
+(Türkçe Excel), her hücresi RFC 4180'e göre kaçırılan CSV. Sütunlar: Tarih,
+Gün, Vardiya, Saat Başlangıç, Saat Bitiş (güne özel saat dahil), Fazla Mesai
+(dk), Mesai Oranı (%), Eksik Saat (dk), Görev, Not, Korumalı. Önbellekteki
+kopya paylaşımdan sonra ve "Tüm Verileri Sil"de silinir. Dosya adı yerel tarihi kullanır (UTC değil), böylece "bugün"
 kullanıcının saat dilimiyle eşleşir.
 
+
+### v1.1 (1.3.0) eklemeleri
+- **Mesai hesabı** (`src/utils/overtimePay.ts`, `app/overtime-settings.tsx`):
+  gün başına oran (%150 / %200 / Diğer), ücret karşılığı saat, tam gün resmî
+  tatilde çalışılan gün (arifeler hariç), isteğe bağlı net maaş / saat ücreti
+  geçmişiyle yaklaşık tutar (net ÷ 225; vergi hesaplanmaz). Fazla mesai ve
+  eksik saat yine mahsup edilmez; TL ve maaş CSV'ye yazılmaz.
+- **Görev / Bölüm** (`src/utils/positions.ts`, `app/positions.tsx`,
+  `app/position-history.tsx`): kullanıcı tanımlı görevler, "hangi tarihten
+  itibaren" geçmişli varsayılan görev + gün bazlı istisna, görev geçmişi.
+- **Kişisel kayıt koruması** (`carryPersonalRecords`): plan oluşturma ve
+  revizyon not, mesai, oran ve görevi asla silmez; güne özel saat yalnızca
+  vardiya değişmezse korunur.
+- **Başlangıç noktası**: `month_start`, `today`, `week_start` ve "döngünün
+  kaçıncı günü" seçimi (`planMonthSegments`).
+- **24 saatlik vardiya**: başlangıç = bitiş (`isFullDayShift`).
+- **Migrasyon** (`src/repositories/migrations.ts`): veri sürümü 1 → 2, yeni
+  hazır şablon/vardiyaları bir kez ekler, eski ayar alanlarını atar.
+- **Ekran uyumu**: ana ekran ve takvim kaydırılabilir; sıkışık alanlarda
+  yazı ölçeği sınırı (`src/constants/typography.ts`).
+- **Android izinleri**: `app.json` → `blockedPermissions` ile
+  SYSTEM_ALERT_WINDOW, depolama ve VIBRATE kaldırıldı (INTERNET kalır).
+
 ### Testler
-Dört Vitest paketi (`environment: 'node'`), toplam **99 test**:
+11 Vitest paketi (`environment: 'node'`), toplam **206 test** (`src/**/*.test.ts`), örneğin:
 - `src/services/schedulingEngine.test.ts`
 - `src/repositories/fileRepository.test.ts` — `FileRepository`, bellek içi
   yol üzerinden ortak arayüzle test edilir.
@@ -345,6 +378,9 @@ vp/
 │  ├─ generate.tsx                  # şablondan bir ay oluştur
 │  ├─ revise.tsx                    # bir tarih aralığını revize et
 │  ├─ shift-times.tsx               # varsayılan vardiya saatlerini özelleştir
+│  ├─ overtime-settings.tsx            # mesai oranı + maaş
+│  ├─ positions.tsx                    # görev / bölüm listesi
+│  ├─ position-history.tsx             # görev geçmişi
 │  └─ templates/
 │     ├─ index.tsx                  # şablon listesi
 │     └─ [id].tsx                   # şablon detayı / düzenleme
@@ -364,10 +400,11 @@ vp/
 │  ├─ services/schedulingEngine.ts
 │  ├─ stores/scheduleStore.ts       # Zustand store (modül-yükleme hidrasyonu)
 │  ├─ types/index.ts                # alan tipleri
-│  └─ utils/                        # date, turkish, duration, shiftTime,
+│  └─ utils/                        # date, turkish, duration, shiftTime, csvExport,
+│                                   #   overtimePay, positions, templateDisplay,
 │                                   #   splashController, startupTimer
 ├─ assets/                          # ikonlar, splash, mağaza grafikleri
-├─ android/                         # önceden üretilmiş native Android projesi
+├─ android/                         # git dışı; EAS/prebuild üretir
 ├─ app.json                         # Expo yapılandırması (ad, ikonlar, eklentiler)
 ├─ eas.json                         # EAS build profilleri
 ├─ babel.config.js
@@ -424,8 +461,8 @@ Gereksinimler:
 - Native Android build'leri için: Android SDK kurulu olmalıdır;
   `local.properties` ve `ANDROID_HOME` kurulumu için
   [android-sdk-setup-note.md](android-sdk-setup-note.md) (Türkçe)
-  dosyasına bakın. Önceden üretilmiş bir `android/` projesi zaten depoda
-  bulunur.
+  dosyasına bakın. `android/` depoda yoktur; EAS build onu `app.json`'dan
+  üretir. Yerelde `npx expo prebuild --clean` ile oluşturulur.
 
 ---
 
@@ -455,14 +492,15 @@ npm run build:all:preview         # her iki platform, preview profili
 
 Açılıştan sonra temel uygulama akışı:
 
-1. İlk açılışta aktif şablon `BYG-A1`'dir ve hiç planlı gün yoktur; ana
+1. İlk açılışta aktif şablon "8 Gün Döngü · A Ekibi"dir ve hiç planlı gün yoktur; ana
    sayfa "plan oluştur" çağrısını gösterir.
 2. **Plan Oluştur**'a dokunup Oluştur ekranını açın, bir aralık ön ayarı
    ve bir başlangıç noktası seçip onaylayın — ay doldurulur.
 3. Takvim sekmesi ayı bir ızgarada gösterir; herhangi bir güne dokunmak
    gün düzenleme modalını açar (vardiya, güne özel saat, fazla mesai/eksik
    saat, not, kilit).
-4. Aralık değişiklikleri için Revize ekranını, şablon yönetimi için
+4. Aralık değişiklikleri için Takvim'deki "Toplu Değiştir"i, mesai oranı ve
+   maaş için Ayarlar → Mesai Hesabı'nı, görevler için Görev / Bölümlerim'i, şablon yönetimi için
    Şablonlar ekranını, varsayılan vardiya saatlerini değiştirmek için
    Vardiya Saatleri ekranını ve CSV dışa aktarmak / tema değiştirmek /
    her şeyi silmek için Ayarlar'ı kullanın.
@@ -492,11 +530,9 @@ Açılıştan sonra temel uygulama akışı:
 - **Uygulama ayarları** (çalışma zamanı, yerel olarak saklanır; bkz.
   [src/types/index.ts](src/types/index.ts)):
   - `activeTemplateId`
-  - `weekStartsOnMonday` (varsayılan `true`)
   - `theme` (`light` | `dark`)
-  - `showOffVariants` (`OFF1`/`OFF2` ayrı gösterilsin mi; varsayılan
-    kapalı — arayüz bunları tek "Off"ta toplar)
-  - `onboardingDone`
+  - `defaultOvertimeRate`, `salaryHistory`, `defaultPositionHistory`
+    (isteğe bağlı)
 
 Çalışma zamanında herhangi bir ortam değişkeni, `.env` dosyası veya uzak
 uç nokta yer almaz.
@@ -548,8 +584,10 @@ Katmanlı, tek yönlü veri akışı:
 - `PlannedDay` — `date (ISO), shiftCode, isLocked, source
   ('generated' | 'manual' | 'revised'), templateId, note, cycleIndex?,
   customStartTime?, customEndTime?, overtimeMinutes?, shortageMinutes?`.
-- `AppSettings` — `activeTemplateId, weekStartsOnMonday, theme,
-  showOffVariants, onboardingDone`.
+- `AppSettings` — `activeTemplateId, theme, defaultOvertimeRate?,
+  salaryHistory?, defaultPositionHistory?`.
+- `PlannedDay` ayrıca `overtimeRate?` ve `positionId?` taşır; `Position`,
+  `SalaryEntry`, `DefaultPositionEntry` yeni tiplerdir.
 - `GenerateOptions` / `GenerateResult` / `RevisionOptions` motoru sürer.
 - `MonthlySummary` / `ShiftCount` aylık toplama için tanımlıdır.
 
@@ -575,8 +613,8 @@ Katmanlı, tek yönlü veri akışı:
 
 ### Bir ay oluşturma
 
-1. Kullanıcı Oluştur'u açar, bir başlangıç noktası (`month_start` veya
-   `today`) ve bir aralık ön ayarı seçer.
+1. Kullanıcı Oluştur'u açar, bir başlangıç noktası (`month_start`, `today`
+   veya `week_start`) ve bir aralık ön ayarı seçer.
 2. Store'un `generateMonth`'u aktif şablonu çözer ve önceki günün saklı
    `cycleIndex` değerini kullanarak `calculatePhaseForNewMonth` ile bir
    `phaseOffset` türetir (yalnızca döngü indeksi bilinmiyorsa vardiya kodu
@@ -611,8 +649,7 @@ Katmanlı, tek yönlü veri akışı:
 ### CSV dışa aktarma
 
 1. Ayarlar → Verileri Dışa Aktar.
-2. `generateExcelContent()`, Türkçe başlıklı, yerelleştirilmiş haftanın
-   günü adlı ve tırnaklanmış notlu, BOM önekli bir CSV oluşturur.
+2. `buildScheduleCsv()` (`src/utils/csvExport.ts`) CSV metnini üretir.
 3. Dosya `Paths.cache/vardiya-plani-<yerel-tarih>.csv` konumuna yazılır ve
    `Sharing.shareAsync` ile gösterilir.
 
@@ -637,29 +674,18 @@ depolamada daima **başlangıç** tarihine sabitlenir; arayüz,
   sistem yerel ayarı dışında çalışma zamanı dil değişimi yoktur.
 - **Dahili olarak OFF1 / OFF2.** Bunlar rotasyon döngüsünü ayırt
   edilebilir tutmak için vardır ama gün düzenleme seçicisinden gizlidir;
-  aktif arayüz tek bir "Off" girişi gösterir. `showOffVariants` ayarlarda
-  tanımlıdır ancak mevcut ekranlarda bunu değiştiren bir arayüz yoktur.
+  aktif arayüz tek bir "Off" girişi gösterir.
 - **Fazla mesai / eksik saat mahsup edilmez.** Güne özel `overtimeMinutes`
-  ve `shortageMinutes` ayrı izlenir ve ayrı toplanır; uygulama bilinçli
-  olarak hiçbir ücret veya net saat hesabı yapmaz.
-- **Tatiller yalnızca gösterim ve 2026 kapsamlı.** `holidays.ts` yalnızca
-  2026 tarihlerini içerir; İslami bayram tarihleri resmi doğrulama
-  gerektirir olarak işaretlidir. Tatiller planlamayı asla etkilemez.
+  ve `shortageMinutes` ayrı izlenir ve ayrı toplanır; ücret tutarı
+  yalnızca yaklaşık gösterilir (net maaş üzerinden, vergi motoru yok).
+- **Tatiller 2026–2027 kapsamlı.** Yeni yıllar `HOLIDAYS_BY_YEAR`'a
+  eklenmelidir. Tatiller planlamayı etkilemez.
 - **Varsayılanlar her zaman kaldırılamaz.** `DEFAULT_SHIFT_TYPES` ve
   `DEFAULT_TEMPLATES`, ilgili liste boş olduğunda `initializeDefaults()`
   tarafından yeniden eklenir. Kullanıcının oluşturduğu bir şablonu silmek
   çalışır; varsayılanları silmek "Tüm Verileri Sil" ile yapılır (bu da
   onları geri yükler).
-- **Onboarding akışı yok.** `settings.onboardingDone` tipte ve varsayılan
-  ayarlarda mevcuttur ancak mevcut rotalarda bir onboarding ekranı bağlı
-  değildir.
-- **Hafta başlangıcı.** `settings.weekStartsOnMonday` varsayılan olarak
-  `true`'dur ve takvim, ay-ızgarası üreticisi tarafından
-  Pazartesi-başlangıçlı render edilir; bunu çalışma zamanında değiştiren
-  bir arayüz yoktur.
-- **Hakkında'daki sürüm metni elle yazılı.** Ayarlar → Hakkında kartı,
-  `app.json`'dan okunmayan sabit bir sürüm metni gösterir; bu yüzden
-  uygulama sürümü değiştiğinde elle güncellenmesi gerekir.
+- **Onboarding akışı yok.** Takvim her zaman Pazartesi-başlangıçlıdır.
 - **Native build ön koşulları.** `expo run:android` için Android SDK
   yapılandırılmış olmalıdır (bkz.
   [android-sdk-setup-note.md](android-sdk-setup-note.md)).
@@ -676,10 +702,6 @@ depolamada daima **başlangıç** tarihine sabitlenir; arayüz,
 - Store hidrasyonu bilinçli olarak senkrondur: store, dosyayı modül
   yüklemesinde okur, böylece ilk render zaten doludur ve native splash, ilk
   ekran çizilir çizilmez kapatılabilir.
-- Eski referans: `android-sdk-setup-note.md` dosyası
-  `react-native-mmkv`'den bahseder; uygulama artık MMKV kullanmıyor —
-  kalıcılık, yukarıda anlatılan tek-JSON dosyalı `FileRepository`'dir.
-  Notun SDK kurulum adımları yerel native build'ler için hâlâ geçerlidir.
 
 ---
 
