@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.demrivo.vardiyaplani",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "foregroundImage": "./icon.png",
         "backgroundColor": "#0B1026"
