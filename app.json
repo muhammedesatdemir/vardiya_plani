@@ -2,7 +2,7 @@
   "expo": {
     "name": "Vardiya Planı",
     "slug": "vardiya-plani",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./icon.png",
     "userInterfaceStyle": "automatic",
@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.demrivo.vardiyaplani",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "foregroundImage": "./icon.png",
         "backgroundColor": "#0B1026"
