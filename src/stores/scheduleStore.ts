@@ -53,6 +53,7 @@ interface ScheduleState {
   summaryYear: number;
   summaryMonth: number;
   isLoading: boolean;
+  isHydrated: boolean;
 
   // Actions - Data Loading
   loadAllData: () => void;
@@ -154,6 +155,8 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   summaryYear: getCurrentYearMonth().year,
   summaryMonth: getCurrentYearMonth().month,
   isLoading: false,
+  // Repository reads its local file synchronously before this store is created.
+  isHydrated: true,
 
   // ============================================
   // DATA LOADING

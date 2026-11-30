@@ -79,7 +79,7 @@ export class FileRepository implements IScheduleRepository {
         return;
       }
 
-      // Şema geçişleri (sürüm 1 → 2, eski renkler, eski ayar alanları)
+      // Şema geçişleri (sürüm 1 → 3, eski renkler, eski ayar alanları)
       // saf fonksiyonda yapılır — bkz. migrations.ts ve testleri.
       const { data, changed } = migrateStorageData(JSON.parse(raw));
       this.shiftTypes = data.shiftTypes;

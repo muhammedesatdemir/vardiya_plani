@@ -78,6 +78,20 @@ export interface DefaultPositionEntry {
   from: string;              // YYYY-MM-DD — bu tarihten itibaren geçerli
 }
 
+export type InShiftReminder =
+  | { id: string; mode: 'interval'; intervalMinutes: number }
+  | { id: string; mode: 'offset'; offsetMinutes: number }
+  | { id: string; mode: 'fixed'; time: string };
+
+export interface ReminderSettings {
+  enabled: boolean;
+  preShiftEnabled: boolean;
+  preShiftMinutes: number;
+  perShiftPreMinutes: Record<string, number>;
+  inShiftReminders: InShiftReminder[];
+  soundMode: 'default' | 'prominent';
+}
+
 // ============================================
 // SALARY (Mesai hesabı — isteğe bağlı)
 // ============================================
@@ -103,6 +117,8 @@ export interface AppSettings {
   salaryHistory?: SalaryEntry[];
   /** Varsayılan görev geçmişi — değişince geçmiş günler etkilenmez. */
   defaultPositionHistory?: DefaultPositionEntry[];
+  /** Vardiya öncesi ve vardiya içi yerel bildirim tercihleri. */
+  reminderSettings: ReminderSettings;
   // v1.1'de arayüzü olmayan weekStartsOnMonday, showOffVariants ve
   // onboardingDone alanları kaldırıldı; eski dosyalarda varsa yüklenirken
   // atılır (fileRepository.load).

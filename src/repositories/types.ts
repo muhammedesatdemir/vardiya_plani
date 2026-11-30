@@ -181,5 +181,5 @@ export interface StorageData {
   settings: AppSettings;
   /** Görev / bölüm listesi (v1.1, veri sürümü 2). Eski dosyalarda yoktur. */
   positions?: Position[];
-  version: number; // 1: v1.0 · 2: v1.1 (yeni hazır şablonlar, görevler)
+  version: number; // 1: v1.0 · 2: v1.1 · 3: vardiya hatırlatıcıları
 }

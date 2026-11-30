@@ -226,6 +226,14 @@ export const DEFAULT_TEMPLATES: ProgramTemplate[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   activeTemplateId: 'template_byg_a1',
   theme: 'light',
+  reminderSettings: {
+    enabled: false,
+    preShiftEnabled: true,
+    preShiftMinutes: 60,
+    perShiftPreMinutes: {},
+    inShiftReminders: [],
+    soundMode: 'default',
+  },
 };
 
 // ============================================

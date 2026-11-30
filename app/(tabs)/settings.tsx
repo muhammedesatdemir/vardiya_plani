@@ -266,6 +266,33 @@ export default function SettingsScreen() {
 
             <PressableScale
               style={[styles.row, styles.navigationRow]}
+              onPress={() => router.push('/reminders')}
+              borderRadius={16}
+              pressedScale={0.99}
+              rippleColor="rgba(245, 158, 11, 0.10)"
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconContainer, { backgroundColor: '#F59E0B20' }]}>
+                  <Text style={styles.emojiIcon}>⏰</Text>
+                </View>
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>Vardiya Hatırlatıcıları</Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
+                    {settings.reminderSettings.enabled
+                      ? 'Açık · yerel bildirimler'
+                      : 'Vardiya öncesi ve içi bildirimleri ayarla'}
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
+                <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
+              </View>
+            </PressableScale>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <PressableScale
+              style={[styles.row, styles.navigationRow]}
               onPress={() => router.push('/shift-times')}
               borderRadius={16}
               pressedScale={0.99}

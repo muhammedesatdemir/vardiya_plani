@@ -232,7 +232,7 @@ describe('Repository Contract', () => {
     const exported = repo.exportAllData();
     const data: StorageData = JSON.parse(exported);
 
-    expect(data.version).toBe(2);
+    expect(data.version).toBe(3);
     expect(data.shiftTypes.length).toBeGreaterThan(0);
     expect(data.templates.length).toBeGreaterThan(0);
     expect(data.plannedDays['2026-04-08']).toBeDefined();
@@ -294,7 +294,7 @@ describe('Serialization Round-Trip', () => {
     const exported = repo.exportAllData();
     const imported: StorageData = JSON.parse(exported);
 
-    expect(imported.version).toBe(2);
+    expect(imported.version).toBe(3);
     expect(imported.plannedDays['2026-04-08']?.shiftCode).toBe('0715');
     expect(imported.settings.theme).toBe('dark');
     expect(imported.templates.length).toBe(DEFAULT_TEMPLATES.length);

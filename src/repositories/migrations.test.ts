@@ -44,13 +44,15 @@ function v1File() {
   };
 }
 
-describe('migrateStorageData: sürüm 1 → 2', () => {
-  test('yeni vardiya tipleri ve şablonlar eklenir, sürüm 2 olur', () => {
+describe('migrateStorageData: sürüm 1 → 3', () => {
+  test('yeni vardiya tipleri, şablonlar ve hatırlatıcı varsayılanları eklenir', () => {
     const { data, changed } = migrateStorageData(v1File());
     expect(changed).toBe(true);
     expect(data.version).toBe(CURRENT_DATA_VERSION);
+    expect(data.version).toBe(3);
     for (const id of V2_SHIFT_TYPE_IDS) expect(data.shiftTypes.some((st) => st.id === id)).toBe(true);
     for (const id of V2_TEMPLATE_IDS) expect(data.templates.some((t) => t.id === id)).toBe(true);
+    expect(data.settings.reminderSettings).toEqual(DEFAULT_SETTINGS.reminderSettings);
   });
 
   test('kullanıcı verisi korunur: şablon, aktif şablon, düzenlenmiş saat, planlı gün', () => {
@@ -94,7 +96,56 @@ describe('migrateStorageData: sürüm 1 → 2', () => {
   });
 });
 
-describe('migrateStorageData: sürüm 2', () => {
+describe('migrateStorageData: sürüm 2 → 3', () => {
+  test('mevcut v2 plan ve kullanıcı ayarları korunarak hatırlatıcılar kapalı başlar', () => {
+    const previous = migrateStorageData(v1File()).data;
+    const v2 = {
+      ...previous,
+      version: 2,
+      plannedDays: { ...previous.plannedDays, '2026-11-21': { ...plannedDay, date: '2026-11-21' } },
+      settings: { ...previous.settings, theme: 'dark' as const },
+    };
+    delete (v2.settings as Partial<typeof v2.settings>).reminderSettings;
+
+    const { data, changed } = migrateStorageData(v2);
+    expect(changed).toBe(true);
+    expect(data.version).toBe(3);
+    expect(data.settings.theme).toBe('dark');
+    expect(data.settings.reminderSettings).toEqual(DEFAULT_SETTINGS.reminderSettings);
+    expect(data.plannedDays).toEqual(v2.plannedDays);
+  });
+
+  test('stored reminder preferences are preserved and invalid rules are discarded', () => {
+    const previous = migrateStorageData(v1File()).data;
+    const v2 = {
+      ...previous,
+      version: 2,
+      settings: {
+        ...previous.settings,
+        reminderSettings: {
+          enabled: true,
+          preShiftEnabled: true,
+          preShiftMinutes: 45,
+          perShiftPreMinutes: { '0715': 90, invalid: -3 },
+          inShiftReminders: [
+            { id: 'hourly', mode: 'interval', intervalMinutes: 120 },
+            { id: 'bad', mode: 'fixed', time: '25:80' },
+          ],
+          soundMode: 'prominent',
+        },
+      },
+    };
+    const { data } = migrateStorageData(v2);
+    expect(data.settings.reminderSettings).toEqual({
+      enabled: true,
+      preShiftEnabled: true,
+      preShiftMinutes: 45,
+      perShiftPreMinutes: { '0715': 90 },
+      inShiftReminders: [{ id: 'hourly', mode: 'interval', intervalMinutes: 120 }],
+      soundMode: 'prominent',
+    });
+  });
+
   test('kullanıcının sildiği yeni şablon geri gelmez', () => {
     const first = migrateStorageData(v1File()).data;
     const withoutOne = { ...first, templates: first.templates.filter((t) => t.id !== 'template_6_1') };

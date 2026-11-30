@@ -5,12 +5,19 @@
  * - Kullanıcı verisi (planlı günler, kullanıcı şablonları, düzenlenmiş
  *   saatler) asla ezilmez.
  * - Sürüm 1 → 2 (v1.1): yeni hazır vardiya tipleri ve şablonlar yalnızca
- *   eksikse ve yalnızca BİR KEZ eklenir. Kullanıcı sonradan silerse geri
- *   gelmez (sürüm 2'ye geçmiş dosyada bu adım tekrar çalışmaz).
+ *   eksikse eklenir; sürüm 2 → 3 vardiya hatırlatıcı ayarlarını ekler.
+ *   Kullanıcı sonradan silerse varsayılan şablonlar geri gelmez.
  * - Arayüzü kaldırılan eski ayar alanları atılır.
  */
 
-import type { AppSettings, Position, ProgramTemplate, ShiftType } from '../types';
+import type {
+  AppSettings,
+  InShiftReminder,
+  Position,
+  ProgramTemplate,
+  ReminderSettings,
+  ShiftType,
+} from '../types';
 import type { StorageData } from './types';
 import {
   DEFAULT_SHIFT_TYPES,
@@ -22,7 +29,7 @@ import {
   V2_TEMPLATE_IDS,
 } from '../constants/shifts';
 
-export const CURRENT_DATA_VERSION = 2;
+export const CURRENT_DATA_VERSION = 3;
 
 const LEGACY_SETTING_KEYS = ['weekStartsOnMonday', 'showOffVariants', 'onboardingDone'];
 
@@ -30,6 +37,61 @@ export function stripLegacySettings(settings: AppSettings): AppSettings {
   const copy = { ...settings } as AppSettings & Record<string, unknown>;
   for (const key of LEGACY_SETTING_KEYS) delete copy[key];
   return copy;
+}
+
+function validMinutes(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1440;
+}
+
+export function normalizeReminderSettings(value: unknown): ReminderSettings {
+  const input = value && typeof value === 'object'
+    ? value as Partial<ReminderSettings>
+    : {};
+
+  const perShiftPreMinutes: Record<string, number> = {};
+  if (input.perShiftPreMinutes && typeof input.perShiftPreMinutes === 'object') {
+    for (const [code, minutes] of Object.entries(input.perShiftPreMinutes)) {
+      if (code && validMinutes(minutes)) perShiftPreMinutes[code] = minutes;
+    }
+  }
+
+  const inShiftReminders: InShiftReminder[] = [];
+  if (Array.isArray(input.inShiftReminders)) {
+    const usedIds = new Set<string>();
+    for (const [index, raw] of input.inShiftReminders.entries()) {
+      if (!raw || typeof raw !== 'object') continue;
+      const rule = raw as Record<string, unknown>;
+      const baseId = typeof rule.id === 'string' && rule.id.length > 0
+        ? rule.id
+        : `migrated-${index + 1}`;
+      let id = baseId;
+      let suffix = 1;
+      while (usedIds.has(id)) id = `${baseId}-${suffix++}`;
+      if (rule.mode === 'interval' && validMinutes(rule.intervalMinutes)) {
+        inShiftReminders.push({ id, mode: 'interval', intervalMinutes: rule.intervalMinutes });
+        usedIds.add(id);
+      } else if (rule.mode === 'offset' && validMinutes(rule.offsetMinutes)) {
+        inShiftReminders.push({ id, mode: 'offset', offsetMinutes: rule.offsetMinutes });
+        usedIds.add(id);
+      } else if (
+        rule.mode === 'fixed' &&
+        typeof rule.time === 'string' &&
+        /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(rule.time)
+      ) {
+        inShiftReminders.push({ id, mode: 'fixed', time: rule.time });
+        usedIds.add(id);
+      }
+    }
+  }
+
+  return {
+    enabled: input.enabled === true,
+    preShiftEnabled: input.preShiftEnabled !== false,
+    preShiftMinutes: validMinutes(input.preShiftMinutes) ? input.preShiftMinutes : 60,
+    perShiftPreMinutes,
+    inShiftReminders,
+    soundMode: input.soundMode === 'prominent' ? 'prominent' : 'default',
+  };
 }
 
 /**
@@ -116,6 +178,12 @@ export function migrateStorageData(raw: unknown): MigrationResult {
     settings = stripLegacySettings(merged);
     if (Object.keys(settings).length !== Object.keys(merged).length) changed = true;
   }
+  const previousReminderSettings = JSON.stringify(settings.reminderSettings);
+  settings = {
+    ...settings,
+    reminderSettings: normalizeReminderSettings(settings.reminderSettings),
+  };
+  if (JSON.stringify(settings.reminderSettings) !== previousReminderSettings) changed = true;
 
   const colors = migrateShiftColors(shiftTypes);
   shiftTypes = colors.shiftTypes;
@@ -128,6 +196,7 @@ export function migrateStorageData(raw: unknown): MigrationResult {
     templates = added.templates;
     changed = true;
   }
+  if (version < 3) changed = true;
 
   return {
     data: {

@@ -19,21 +19,26 @@
  *   4. A 4s watchdog runs from here so the user is never trapped behind a
  *      splash if the first screen fails to signal readiness.
  *
- * Local-first guarantee:
- *   Nothing in this file reads, writes, or transforms app data. Splash
- *   lifecycle is independent of persistence.
+ * Reminder synchronization reads the locally hydrated schedule and settings;
+ * it does not use a network service. Splash lifecycle remains independent
+ * from persistence.
  */
 
 import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../src/context';
+import { useScheduleStore } from '../src/stores';
 import { mark as startupMark } from '../src/utils/startupTimer';
 import {
   preventAutoHide,
   startSplashWatchdog,
 } from '../src/utils/splashController';
+import {
+  configureReminderNotificationHandler,
+  syncReminders,
+} from '../src/services/notificationSync';
 
 startupMark('root layout: module evaluated');
 preventAutoHide();
@@ -41,6 +46,39 @@ preventAutoHide();
 function NavigationContent() {
   const { colors, isDark } = useTheme();
   const shellLaidOutRef = useRef(false);
+  const plannedDays = useScheduleStore((state) => state.plannedDays);
+  const shiftTypes = useScheduleStore((state) => state.shiftTypes);
+  const reminderSettings = useScheduleStore((state) => state.settings.reminderSettings);
+  const isHydrated = useScheduleStore((state) => state.isHydrated);
+  const reminderSnapshot = { plannedDays, shiftTypes, reminderSettings };
+  const reminderSnapshotRef = useRef(reminderSnapshot);
+  const isHydratedRef = useRef(isHydrated);
+  reminderSnapshotRef.current = reminderSnapshot;
+  isHydratedRef.current = isHydrated;
+
+  useEffect(() => {
+    void configureReminderNotificationHandler().catch((error) => {
+      console.error('[Reminders] Notification handler setup failed:', error);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    void syncReminders(reminderSnapshot).catch((error) => {
+      console.error('[Reminders] Startup synchronization failed:', error);
+    });
+  }, [isHydrated, plannedDays, shiftTypes, reminderSettings]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && isHydratedRef.current) {
+        void syncReminders(reminderSnapshotRef.current).catch((error) => {
+          console.error('[Reminders] Foreground synchronization failed:', error);
+        });
+      }
+    });
+    return () => subscription.remove();
+  }, []);
 
   startupMark('root layout: render');
 
@@ -118,6 +156,12 @@ function NavigationContent() {
           name="shift-times"
           options={{
             title: 'Vardiya Saatleri',
+          }}
+        />
+        <Stack.Screen
+          name="reminders"
+          options={{
+            title: 'Vardiya Hatırlatıcıları',
           }}
         />
         <Stack.Screen
