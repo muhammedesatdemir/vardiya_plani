@@ -168,7 +168,16 @@ export default function SettingsScreen() {
     try {
       const folder = await Directory.pickDirectoryAsync();
       const fileName = buildBackupFileName(new Date());
-      folder.createFile(fileName, 'application/json').write(exportData());
+      const json = exportData();
+      const target = folder.createFile(fileName, 'application/json');
+      // Boş ya da yarım dosya "yedeğim var" sanılmasın: geri okuyup doğrula.
+      try {
+        target.write(json);
+        if ((await target.text()) !== json) throw new Error('Backup verification failed');
+      } catch (writeError) {
+        target.delete();
+        throw writeError;
+      }
       showDialog({ title: 'Yedek kaydedildi', message: fileName, tone: 'success' });
     } catch (error) {
       if (error instanceof Error && /cancel/i.test(error.message)) return;
@@ -579,9 +588,10 @@ export default function SettingsScreen() {
             >
               <View style={styles.rowLeft}>
                 <View style={[styles.iconContainer, { backgroundColor: '#3B82F620' }]}>
-                  <View style={styles.restoreIcon}>
-                    <View style={styles.restoreRing} />
-                    <View style={styles.restoreHead} />
+                  <View style={styles.backupIcon}>
+                    <View style={[styles.backupStem, styles.restoreStem]} />
+                    <View style={[styles.backupHead, styles.restoreHead]} />
+                    <View style={styles.backupTray} />
                   </View>
                 </View>
                 <View style={styles.rowTextBlock}>
@@ -857,31 +867,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#3B82F6',
   },
 
-  // Geri yükle: geri dönen ok
-  restoreIcon: {
-    width: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  restoreRing: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: '#3B82F6',
-    borderLeftColor: 'transparent',
-    transform: [{ rotate: '45deg' }],
+  // Geri yükle: aynı tepsiden yukarı çıkan ok
+  restoreStem: {
+    marginTop: 1,
   },
   restoreHead: {
-    position: 'absolute',
-    top: 0,
-    left: 2,
-    width: 5,
-    height: 5,
-    borderLeftWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: '#3B82F6',
+    top: 2,
+    transform: [{ rotate: '225deg' }],
   },
 
   // Trash Icon
