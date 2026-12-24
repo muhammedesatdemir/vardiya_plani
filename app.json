@@ -20,6 +20,10 @@
     "android": {
       "package": "com.demrivo.vardiyaplani",
       "versionCode": 20,
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.VIBRATE"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./icon.png",
         "backgroundColor": "#0B1026"
@@ -27,8 +31,7 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.VIBRATE"
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -46,7 +49,15 @@
           "imageWidth": 200
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#2563EB",
+          "sounds": ["./assets/sounds/shift_reminder.wav"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -8,9 +8,13 @@ import type {
 } from '../types';
 import { getEffectiveShiftTime, getShiftDurationMinutes, parseHM } from '../utils/shiftTime';
 
-export const REMINDER_CHANNEL_DEFAULT = 'shift-reminders-v1';
-export const REMINDER_CHANNEL_PROMINENT = 'shift-reminders-prominent-v1';
+export const REMINDER_CHANNEL_DEFAULT = 'shift-reminders-v4';
+export const REMINDER_CHANNEL_PROMINENT = 'shift-reminders-prominent-v4';
+const OBSOLETE_CHANNELS = ['shift-reminders-v3', 'shift-reminders-prominent-v3'];
+const VIBRATION_PATTERN = [0, 500, 250, 500];
+const PROMINENT_SOUND = 'shift_reminder.wav';
 export const REMINDER_ID_PREFIX = 'vp-reminder-';
+const TEST_REMINDER_ID_PREFIX = 'vp-test-reminder-';
 export const REMINDER_WINDOW_DAYS = 30;
 export const MAX_SCHEDULED_REMINDERS = 55;
 
@@ -24,6 +28,41 @@ export interface ReminderPlan {
   requests: NotificationRequestInput[];
   droppedCount: number;
   hasMoreBeyondWindow: boolean;
+  nextReminder: NextReminder | null;
+}
+
+export interface NextReminder {
+  timestamp: number;
+  shiftName: string;
+  kind: 'pre-shift' | 'in-shift';
+}
+
+export type ReminderSyncStatus =
+  | { state: 'idle' | 'syncing' | 'disabled' | 'permission-denied' | 'error'; nextReminder: null; scheduledCount: number }
+  | { state: 'active'; nextReminder: NextReminder | null; scheduledCount: number };
+
+const initialSyncStatus: ReminderSyncStatus = {
+  state: 'idle',
+  nextReminder: null,
+  scheduledCount: 0,
+};
+let reminderSyncStatus: ReminderSyncStatus = initialSyncStatus;
+const syncStatusListeners = new Set<(status: ReminderSyncStatus) => void>();
+
+function publishSyncStatus(status: ReminderSyncStatus): void {
+  reminderSyncStatus = status;
+  for (const listener of syncStatusListeners) listener(status);
+}
+
+export function getReminderSyncStatus(): ReminderSyncStatus {
+  return reminderSyncStatus;
+}
+
+export function subscribeReminderSyncStatus(
+  listener: (status: ReminderSyncStatus) => void,
+): () => void {
+  syncStatusListeners.add(listener);
+  return () => syncStatusListeners.delete(listener);
 }
 
 export interface ReminderNotificationAdapter {
@@ -37,6 +76,8 @@ interface Candidate {
   request: NotificationRequestInput;
   timestamp: number;
   priority: 0 | 1 | 2;
+  shiftName?: string;
+  kind?: 'pre-shift' | 'in-shift';
 }
 
 function localDateTime(date: string, time: string): Date | null {
@@ -73,7 +114,7 @@ function request(
     content: {
       title,
       body,
-      sound: true,
+      sound: prominent ? PROMINENT_SOUND : 'default',
       data: { kind },
     },
     trigger: {
@@ -143,6 +184,8 @@ function addCheckpointCandidates(
             ),
             timestamp: trigger.getTime(),
             priority: 1,
+            shiftName: shift.name,
+            kind: 'in-shift',
           },
           now,
           windowEnd,
@@ -164,6 +207,8 @@ function addCheckpointCandidates(
           ),
           timestamp: trigger.getTime(),
           priority: 1,
+          shiftName: shift.name,
+          kind: 'in-shift',
         },
         now,
         windowEnd,
@@ -188,6 +233,8 @@ function addCheckpointCandidates(
           ),
           timestamp: trigger.getTime(),
           priority: 1,
+          shiftName: shift.name,
+          kind: 'in-shift',
         },
         now,
         windowEnd,
@@ -230,6 +277,8 @@ export function buildReminderPlan(snapshot: ReminderSnapshot, now = new Date()):
           ),
           timestamp: trigger.getTime(),
           priority: 0,
+          shiftName: shift.name,
+          kind: 'pre-shift',
         },
         nowMs,
         windowEnd,
@@ -262,14 +311,38 @@ export function buildReminderPlan(snapshot: ReminderSnapshot, now = new Date()):
   const availableForReminders = MAX_SCHEDULED_REMINDERS - refreshCapacity;
   const selected = [...preShift, ...checkpoints].slice(0, availableForReminders);
   const droppedCount = candidates.length - selected.length;
+  const nextCandidate = selected
+    .filter((candidate) => candidate.priority !== 2)
+    .sort((a, b) => a.timestamp - b.timestamp)[0];
+  const nextReminder: NextReminder | null =
+    nextCandidate?.shiftName && nextCandidate.kind
+      ? {
+          timestamp: nextCandidate.timestamp,
+          shiftName: nextCandidate.shiftName,
+          kind: nextCandidate.kind,
+        }
+      : null;
 
   if (refreshCapacity > 0 && selected.length > 0) {
     const lastScheduledAt = Math.max(...selected.map((candidate) => candidate.timestamp));
-    const refreshTimestamp = beyondWindow.value
-      ? Math.min(windowEnd - 24 * 60 * 60 * 1000, nowMs + 29 * 24 * 60 * 60 * 1000)
-      : lastScheduledAt - nowMs <= 24 * 60 * 60 * 1000
+    const dayMs = 24 * 60 * 60 * 1000;
+    const selectedSet = new Set(selected);
+    // Kota nedeniyle kurulamayan ilk bildirim: kapsama bu noktada kesilir.
+    const firstDroppedAt = Math.min(
+      ...candidates.filter((candidate) => !selectedSet.has(candidate)).map((candidate) => candidate.timestamp),
+    );
+    let refreshTimestamp: number;
+    if (droppedCount > 0) {
+      refreshTimestamp = firstDroppedAt - dayMs > nowMs
+        ? firstDroppedAt - dayMs
+        : nowMs + Math.floor((firstDroppedAt - nowMs) / 2);
+    } else if (beyondWindow.value) {
+      refreshTimestamp = windowEnd - dayMs;
+    } else {
+      refreshTimestamp = lastScheduledAt - nowMs <= dayMs
         ? lastScheduledAt + 60 * 60 * 1000
-        : lastScheduledAt - 24 * 60 * 60 * 1000;
+        : lastScheduledAt - dayMs;
+    }
     const refreshAt = new Date(refreshTimestamp);
     if (refreshAt.getTime() > nowMs) {
       selected.push({
@@ -292,6 +365,7 @@ export function buildReminderPlan(snapshot: ReminderSnapshot, now = new Date()):
     requests: selected.map((candidate) => candidate.request),
     droppedCount,
     hasMoreBeyondWindow: beyondWindow.value,
+    nextReminder,
   };
 }
 
@@ -302,33 +376,65 @@ export async function syncRemindersWithAdapter(
 ): Promise<ReminderPlan> {
   const scheduled = await adapter.getScheduled();
   const owned = scheduled.filter((item) => item.identifier.startsWith(REMINDER_ID_PREFIX));
-  await Promise.all(owned.map((item) => adapter.cancel(item.identifier)));
 
   if (!snapshot.reminderSettings.enabled || !(await adapter.hasPermission())) {
-    return { requests: [], droppedCount: 0, hasMoreBeyondWindow: false };
+    await Promise.all(owned.map((item) => adapter.cancel(item.identifier)));
+    return { requests: [], droppedCount: 0, hasMoreBeyondWindow: false, nextReminder: null };
   }
 
   const plan = buildReminderPlan(snapshot, now);
-  const created: string[] = [];
-  try {
-    for (const notification of plan.requests) {
-      await adapter.schedule(notification);
-      if (notification.identifier) created.push(notification.identifier);
-    }
-  } catch (error) {
-    await Promise.all(created.map((identifier) => adapter.cancel(identifier)));
-    throw error;
+  const desiredIds = new Set(plan.requests.map((notification) => notification.identifier));
+  await Promise.all(
+    owned
+      .filter((item) => !desiredIds.has(item.identifier))
+      .map((item) => adapter.cancel(item.identifier)),
+  );
+
+  // Değişmeyen bildirimler de yeniden kurulur (aynı kimlik eskisinin üzerine yazar).
+  // Böylece tam zamanlı alarm izni sonradan verildiğinde eski yaklaşık alarmlar kalmaz.
+  for (const notification of plan.requests) {
+    await adapter.schedule(notification);
   }
   return plan;
+}
+
+async function ensureReminderChannel(
+  Notifications: typeof import('expo-notifications'),
+  soundMode: ReminderSettings['soundMode'],
+): Promise<void> {
+  const prominent = soundMode === 'prominent';
+  // Android, oluşturulan kanalın ses ve titreşimini sonradan değiştirmez:
+  // bu ayarlar değişirse kanal kimliği de yükseltilmelidir.
+  await Notifications.setNotificationChannelAsync(
+    prominent ? REMINDER_CHANNEL_PROMINENT : REMINDER_CHANNEL_DEFAULT,
+    {
+      name: prominent ? 'Yüksek öncelikli vardiya hatırlatıcıları' : 'Vardiya hatırlatıcıları',
+      description: prominent
+        ? 'Özel uzun zil sesiyle yüksek önem düzeyinde vardiya hatırlatıcıları'
+        : 'Vardiya öncesi ve vardiya içi hatırlatmalar',
+      importance: prominent
+        ? Notifications.AndroidImportance.HIGH
+        : Notifications.AndroidImportance.DEFAULT,
+      sound: prominent ? PROMINENT_SOUND : 'default',
+      enableVibrate: true,
+      vibrationPattern: VIBRATION_PATTERN,
+      enableLights: false,
+      bypassDnd: false,
+      showBadge: false,
+      audioAttributes: { usage: Notifications.AndroidAudioUsage.NOTIFICATION },
+    },
+  );
 }
 
 let syncQueue: Promise<void> = Promise.resolve();
 
 export function syncReminders(snapshot: ReminderSnapshot, now = new Date()): Promise<ReminderPlan> {
   const task = syncQueue.then(async () => {
+    publishSyncStatus({ state: 'syncing', nextReminder: null, scheduledCount: 0 });
     const { Platform } = await import('react-native');
     if (Platform.OS === 'web') {
-      return { requests: [], droppedCount: 0, hasMoreBeyondWindow: false };
+      publishSyncStatus({ state: 'disabled', nextReminder: null, scheduledCount: 0 });
+      return { requests: [], droppedCount: 0, hasMoreBeyondWindow: false, nextReminder: null };
     }
     const Notifications = await import('expo-notifications');
 
@@ -346,37 +452,70 @@ export function syncReminders(snapshot: ReminderSnapshot, now = new Date()): Pro
       },
     };
 
-    if (snapshot.reminderSettings.enabled && await adapter.hasPermission() && Platform.OS === 'android') {
+    const permissionGranted = snapshot.reminderSettings.enabled && await adapter.hasPermission();
+    if (permissionGranted && Platform.OS === 'android') {
       await Promise.all([
-        Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_DEFAULT, {
-          name: 'Vardiya hatırlatıcıları',
-          description: 'Vardiya öncesi ve vardiya içi hatırlatmalar',
-          importance: Notifications.AndroidImportance.DEFAULT,
-          sound: 'default',
-          enableVibrate: false,
-          enableLights: false,
-          bypassDnd: false,
-          showBadge: false,
-          audioAttributes: { usage: Notifications.AndroidAudioUsage.NOTIFICATION },
-        }),
-        Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_PROMINENT, {
-          name: 'Yüksek öncelikli vardiya hatırlatıcıları',
-          description: 'Varsayılan bildirim sesiyle yüksek önem düzeyinde Android bildirimleri',
-          importance: Notifications.AndroidImportance.HIGH,
-          sound: 'default',
-          enableVibrate: false,
-          enableLights: false,
-          bypassDnd: false,
-          showBadge: false,
-          audioAttributes: { usage: Notifications.AndroidAudioUsage.NOTIFICATION },
-        }),
+        ensureReminderChannel(Notifications, 'default'),
+        ensureReminderChannel(Notifications, 'prominent'),
+        ...OBSOLETE_CHANNELS.map((id) => Notifications.deleteNotificationChannelAsync(id)),
       ]);
     }
 
-    return syncRemindersWithAdapter(snapshot, adapter, now);
+    const plan = await syncRemindersWithAdapter(snapshot, adapter, now);
+    if (!snapshot.reminderSettings.enabled) {
+      publishSyncStatus({ state: 'disabled', nextReminder: null, scheduledCount: 0 });
+    } else if (!permissionGranted) {
+      publishSyncStatus({ state: 'permission-denied', nextReminder: null, scheduledCount: 0 });
+    } else {
+      publishSyncStatus({
+        state: 'active',
+        nextReminder: plan.nextReminder,
+        scheduledCount: plan.requests.length,
+      });
+    }
+    return plan;
   });
-  syncQueue = task.then(() => undefined, () => undefined);
-  return task;
+  const handledTask = task.catch((error: unknown) => {
+    publishSyncStatus({ state: 'error', nextReminder: null, scheduledCount: 0 });
+    throw error;
+  });
+  syncQueue = handledTask.then(() => undefined, () => undefined);
+  return handledTask;
+}
+
+export async function scheduleReminderTest(
+  soundMode: ReminderSettings['soundMode'],
+): Promise<void> {
+  const { Platform } = await import('react-native');
+  if (Platform.OS === 'web') throw new Error('Yerel bildirimler web platformunda desteklenmiyor.');
+  const Notifications = await import('expo-notifications');
+  const permissions = await Notifications.getPermissionsAsync();
+  if (!permissions.granted) {
+    throw new Error('Bildirim izni verilmedi. Sistem ayarlarından bildirim iznini açın.');
+  }
+  if (Platform.OS === 'android') {
+    await ensureReminderChannel(Notifications, soundMode);
+  }
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((notification) => notification.identifier.startsWith(TEST_REMINDER_ID_PREFIX))
+      .map((notification) => Notifications.cancelScheduledNotificationAsync(notification.identifier)),
+  );
+  await Notifications.scheduleNotificationAsync({
+    identifier: `${TEST_REMINDER_ID_PREFIX}${Date.now()}`,
+    content: {
+      title: 'Vardiya hatırlatıcı testi',
+      body: 'Yerel bildirim teslimatı çalışıyor.',
+      sound: soundMode === 'prominent' ? PROMINENT_SOUND : 'default',
+      data: { kind: 'test' },
+    },
+    trigger: {
+      type: 'date' as DateTriggerInput['type'],
+      date: new Date(Date.now() + 5_000),
+      channelId: soundMode === 'prominent' ? REMINDER_CHANNEL_PROMINENT : REMINDER_CHANNEL_DEFAULT,
+    },
+  });
 }
 
 export async function configureReminderNotificationHandler(): Promise<void> {

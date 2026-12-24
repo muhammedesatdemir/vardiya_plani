@@ -90,7 +90,11 @@ export function normalizeReminderSettings(value: unknown): ReminderSettings {
     preShiftMinutes: validMinutes(input.preShiftMinutes) ? input.preShiftMinutes : 60,
     perShiftPreMinutes,
     inShiftReminders,
-    soundMode: input.soundMode === 'prominent' ? 'prominent' : 'default',
+    soundMode: input.soundMode === 'prominent'
+      ? 'prominent'
+      : input.soundMode === 'default'
+        ? 'default'
+        : DEFAULT_SETTINGS.reminderSettings.soundMode,
   };
 }
 

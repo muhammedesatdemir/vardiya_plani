@@ -344,7 +344,7 @@ timezone.
 - **Layout**: home and calendar scroll; font scale capped in dense areas
   (`src/constants/typography.ts`).
 - **Android permissions**: `app.json` → `blockedPermissions` removes
-  SYSTEM_ALERT_WINDOW, storage and VIBRATE (INTERNET stays).
+  SYSTEM_ALERT_WINDOW and storage (INTERNET stays; VIBRATE is kept for reminders).
 
 ### Tests
 11 Vitest suites (`environment: 'node'`), **206 tests** (`src/**/*.test.ts`), e.g.:

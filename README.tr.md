@@ -347,7 +347,7 @@ kullanıcının saat dilimiyle eşleşir.
 - **Ekran uyumu**: ana ekran ve takvim kaydırılabilir; sıkışık alanlarda
   yazı ölçeği sınırı (`src/constants/typography.ts`).
 - **Android izinleri**: `app.json` → `blockedPermissions` ile
-  SYSTEM_ALERT_WINDOW, depolama ve VIBRATE kaldırıldı (INTERNET kalır).
+  SYSTEM_ALERT_WINDOW ve depolama kaldırıldı (INTERNET kalır; hatırlatıcılar için VIBRATE korunur).
 
 ### Testler
 11 Vitest paketi (`environment: 'node'`), toplam **206 test** (`src/**/*.test.ts`), örneğin:

@@ -232,7 +232,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     preShiftMinutes: 60,
     perShiftPreMinutes: {},
     inShiftReminders: [],
-    soundMode: 'default',
+    soundMode: 'prominent',
   },
 };
 

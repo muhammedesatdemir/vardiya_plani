@@ -132,6 +132,49 @@ describe('buildReminderPlan', () => {
     expect(reminderRequests(plan)[0]?.content.body).toContain('10:00');
   });
 
+  test('sıradaki bildirim vardiya adını ve doğru 22:55 saatini durum için döndürür', () => {
+    const nightShift = DEFAULT_SHIFT_TYPES.find((shift) => shift.code === '2307')!;
+    const plan = buildReminderPlan(
+      snapshot(
+        [day('2026-11-30', '2307', { customStartTime: '23:55' })],
+        {},
+        [nightShift],
+      ),
+      new Date(2026, 10, 30, 21, 0),
+    );
+
+    expect(plan.nextReminder?.shiftName).toBe('Gece');
+    expect(plan.nextReminder?.kind).toBe('pre-shift');
+    const next = new Date(plan.nextReminder!.timestamp);
+    expect(next.getHours()).toBe(22);
+    expect(next.getMinutes()).toBe(55);
+  });
+
+  test('yüksek öncelik seçeneği yalnız yüksek öncelikli Android kanalı seçer', () => {
+    const plan = buildReminderPlan(
+      snapshot(
+        [day('2026-03-22', '0715')],
+        { soundMode: 'prominent' },
+      ),
+      new Date(2026, 2, 20, 0, 0),
+    );
+    const notification = reminderRequests(plan)[0]!;
+
+    expect(notification.content.sound).toBe('shift_reminder.wav');
+    expect(notification.trigger).toMatchObject({ channelId: 'shift-reminders-prominent-v4' });
+  });
+
+  test('standart mod sistemin varsayılan bildirim sesini kullanır', () => {
+    const plan = buildReminderPlan(
+      snapshot([day('2026-03-22', '0715')]),
+      new Date(2026, 2, 20, 0, 0),
+    );
+    const notification = reminderRequests(plan)[0]!;
+
+    expect(notification.content.sound).toBe('default');
+    expect(notification.trigger).toMatchObject({ channelId: 'shift-reminders-v4' });
+  });
+
   test('gece vardiyasında göreli ve sabit kontrolleri yalnızca çalışma aralığında planlar', () => {
     const nightShift = DEFAULT_SHIFT_TYPES.find((shift) => shift.code === '2307')!;
     const plan = buildReminderPlan(
@@ -196,6 +239,26 @@ describe('buildReminderPlan', () => {
   });
 });
 
+describe('yenileme uyarısı', () => {
+  test('kota dolduğunda yenileme uyarısı kapsama bitmeden gelir', () => {
+    const plannedDays: PlannedDay[] = [];
+    for (let dayNumber = 1; dayNumber <= REMINDER_WINDOW_DAYS + 1; dayNumber++) {
+      plannedDays.push(day(`2026-01-${String(dayNumber).padStart(2, '0')}`, '0715'));
+    }
+    const options: Partial<ReminderSettings> = {
+      inShiftReminders: [{ id: 'hourly', mode: 'interval', intervalMinutes: 60 }],
+    };
+    const now = new Date(2026, 0, 1, 0, 0);
+    const plan = buildReminderPlan(snapshot(plannedDays, options), now);
+    const refresh = plan.requests.find((request) => request.identifier?.includes('refresh-window'))!;
+    const checkpoints = plan.requests.filter((request) => request.content.data?.kind === 'in-shift');
+    const lastCheckpoint = triggerDate(checkpoints[checkpoints.length - 1]!);
+
+    expect(plan.droppedCount).toBeGreaterThan(0);
+    expect(triggerDate(refresh).getTime()).toBeLessThan(lastCheckpoint.getTime());
+  });
+});
+
 describe('syncRemindersWithAdapter', () => {
   test('veri sıfırlama sonrası uygulamaya ait bildirimleri iptal eder, diğerlerini bırakır', async () => {
     const cancelled: string[] = [];
@@ -230,5 +293,34 @@ describe('syncRemindersWithAdapter', () => {
 
     expect(cancelled).toEqual([`${REMINDER_ID_PREFIX}old`]);
     expect(result.requests).toEqual([]);
+  });
+
+  test('aynı planı tekrar senkronize ederken iptal etmeden aynı kimliklerle yeniden kurar', async () => {
+    const scheduled = new Set<string>();
+    const cancelled: string[] = [];
+    let scheduleCalls = 0;
+    const adapter: ReminderNotificationAdapter = {
+      hasPermission: async () => true,
+      getScheduled: async () => [...scheduled].map((identifier) => ({ identifier })),
+      cancel: async (identifier) => {
+        cancelled.push(identifier);
+        scheduled.delete(identifier);
+      },
+      schedule: async (notification) => {
+        scheduleCalls += 1;
+        scheduled.add(notification.identifier!);
+      },
+    };
+    const reminderSnapshot = snapshot([day('2026-03-22', '0715')]);
+    const now = new Date(2026, 2, 20, 0, 0);
+
+    await syncRemindersWithAdapter(reminderSnapshot, adapter, now);
+    const initialScheduleCalls = scheduleCalls;
+    await syncRemindersWithAdapter(reminderSnapshot, adapter, new Date(now.getTime() + 5 * 60_000));
+
+    expect(initialScheduleCalls).toBeGreaterThan(0);
+    expect(scheduleCalls).toBe(initialScheduleCalls * 2);
+    expect(scheduled.size).toBe(initialScheduleCalls);
+    expect(cancelled).toEqual([]);
   });
 });
