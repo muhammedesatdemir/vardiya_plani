@@ -11,14 +11,15 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore, selectActiveTemplate } from '../src/stores';
+import { showDialog } from '../src/stores/dialogStore';
 import { getMonthNameTR } from '../src/utils/turkish';
 import { getDayCount, formatDateShortTR, parseISODate } from '../src/utils/date';
 import { useTheme } from '../src/context';
+import { PressableScale } from '../src/components/ui';
 import { isOffCode } from '../src/constants/shifts';
 import { getTemplateDisplayName, sortTemplatesForDisplay } from '../src/utils/templateDisplay';
 
@@ -136,17 +137,17 @@ export default function ReviseScreen() {
 
   const handleRevise = () => {
     if (!startDate || !endDate) {
-      Alert.alert('Hata', 'Lütfen bir tarih aralığı seçin.');
+      showDialog({ title: 'Eksik seçim', message: 'Lütfen bir tarih aralığı seçin.' });
       return;
     }
 
     if (mode === 'single_shift' && !selectedShiftCode) {
-      Alert.alert('Hata', 'Lütfen bir vardiya seçin.');
+      showDialog({ title: 'Eksik seçim', message: 'Lütfen bir vardiya seçin.' });
       return;
     }
 
     if (mode === 'from_template' && !selectedTemplateId) {
-      Alert.alert('Hata', 'Lütfen bir şablon seçin.');
+      showDialog({ title: 'Eksik seçim', message: 'Lütfen bir şablon seçin.' });
       return;
     }
 
@@ -161,11 +162,12 @@ export default function ReviseScreen() {
       overrideManual,
     });
 
-    Alert.alert(
-      'Tamamlandı',
-      `${result.revised} gün güncellendi${result.skipped > 0 ? `, ${result.skipped} gün atlandı` : ''}.`,
-      [{ text: 'Tamam', onPress: () => router.back() }]
-    );
+    showDialog({
+      title: 'Tamamlandı',
+      message: `${result.revised} gün güncellendi${result.skipped > 0 ? `, ${result.skipped} gün atlandı` : ''}.`,
+      tone: 'success',
+      buttons: [{ text: 'Tamam', onPress: () => router.back() }],
+    });
   };
 
   const formatSelectedRange = (): string => {
@@ -176,56 +178,53 @@ export default function ReviseScreen() {
     return `${start} → ${formatDateShortTR(parseISODate(endDate))}`;
   };
 
-  const dynamicStyles = {
-    container: { backgroundColor: colors.background },
-    section: { backgroundColor: colors.surface, borderColor: colors.border },
-    sectionTitle: { color: colors.textMuted },
-    selectedRange: { color: colors.text },
-    monthNavTitle: { color: colors.text },
-    dayHeader: { color: colors.textMuted },
-    dayText: { color: colors.text },
-    modeLabel: { color: colors.text },
-    templateName: { color: colors.text },
-    templateCycle: { color: colors.textMuted },
-    templatePattern: { color: colors.textSecondary },
-    optionLabel: { color: colors.text },
-    cancelButton: { backgroundColor: colors.surface, borderColor: colors.border },
-    cancelButtonText: { color: colors.textMuted },
-  };
+  const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
+  const sectionTitle = [styles.sectionTitle, { color: colors.textMuted }];
+  const divider = { borderBottomColor: colors.borderLight };
+  const selectedRow = { backgroundColor: colors.primaryLight };
+  const canApply = !!startDate && !!endDate;
 
   return (
     <ScrollView
-      style={[styles.container, dynamicStyles.container]}
-      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 12 }}
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={[
+        styles.contentContainer,
+        { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+      ]}
+      showsVerticalScrollIndicator={false}
     >
       {/* Date Range Selection */}
-      <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>Tarih Aralığı</Text>
-      <View style={[styles.section, dynamicStyles.section]}>
-        <Text style={[styles.selectedRange, dynamicStyles.selectedRange]}>{formatSelectedRange()}</Text>
+      <Text style={sectionTitle}>Tarih Aralığı</Text>
+      <View style={[...card, styles.calendarCard]}>
+        <Text style={[styles.selectedRange, { color: colors.text }]}>{formatSelectedRange()}</Text>
 
         {/* Month Navigation */}
         <View style={styles.monthNav}>
-          <Pressable
-            style={styles.monthNavButton}
+          <PressableScale
+            style={[styles.monthNavButton, { backgroundColor: colors.surfaceSecondary }]}
             onPress={() => navigateMonth(-1)}
+            borderRadius={10}
+            accessibilityLabel="Önceki ay"
           >
-            <Text style={styles.monthNavText}>{'<'}</Text>
-          </Pressable>
-          <Text style={[styles.monthNavTitle, dynamicStyles.monthNavTitle]}>
+            <Text style={[styles.monthNavText, { color: colors.text }]}>‹</Text>
+          </PressableScale>
+          <Text style={[styles.monthNavTitle, { color: colors.text }]}>
             {getMonthNameTR(viewMonth)} {viewYear}
           </Text>
-          <Pressable
-            style={styles.monthNavButton}
+          <PressableScale
+            style={[styles.monthNavButton, { backgroundColor: colors.surfaceSecondary }]}
             onPress={() => navigateMonth(1)}
+            borderRadius={10}
+            accessibilityLabel="Sonraki ay"
           >
-            <Text style={styles.monthNavText}>{'>'}</Text>
-          </Pressable>
+            <Text style={[styles.monthNavText, { color: colors.text }]}>›</Text>
+          </PressableScale>
         </View>
 
         {/* Day Headers */}
         <View style={styles.dayHeaders}>
           {['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map((d) => (
-            <Text key={d} style={[styles.dayHeader, dynamicStyles.dayHeader]}>
+            <Text key={d} style={[styles.dayHeader, { color: colors.textMuted }]}>
               {d}
             </Text>
           ))}
@@ -247,7 +246,7 @@ export default function ReviseScreen() {
                 key={day}
                 style={[
                   styles.dayCell,
-                  inRange && styles.dayCellInRange,
+                  inRange && selectedRow,
                   isStart && styles.dayCellStart,
                   isEnd && styles.dayCellEnd,
                 ]}
@@ -256,7 +255,7 @@ export default function ReviseScreen() {
                 <Text
                   style={[
                     styles.dayText,
-                    dynamicStyles.dayText,
+                    { color: colors.text },
                     inRange && styles.dayTextInRange,
                     (isStart || isEnd) && styles.dayTextStartEnd,
                   ]}
@@ -270,28 +269,20 @@ export default function ReviseScreen() {
       </View>
 
       {/* Mode Selection */}
-      <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>Değişiklik Türü</Text>
-      <View style={[styles.section, dynamicStyles.section]}>
+      <Text style={sectionTitle}>Değişiklik Türü</Text>
+      <View style={card}>
         <Pressable
-          style={[
-            styles.modeRow,
-            { borderBottomColor: colors.borderLight },
-            mode === 'single_shift' && styles.modeRowSelected,
-          ]}
+          style={[styles.row, styles.rowDivider, divider, mode === 'single_shift' && selectedRow]}
           onPress={() => setMode('single_shift')}
         >
-          <Text style={[styles.modeLabel, dynamicStyles.modeLabel]}>Tek vardiya ata</Text>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Tek vardiya ata</Text>
           {mode === 'single_shift' && <Text style={styles.checkmark}>✓</Text>}
         </Pressable>
         <Pressable
-          style={[
-            styles.modeRow,
-            { borderBottomColor: colors.borderLight },
-            mode === 'from_template' && styles.modeRowSelected,
-          ]}
+          style={[styles.row, mode === 'from_template' && selectedRow]}
           onPress={() => setMode('from_template')}
         >
-          <Text style={[styles.modeLabel, dynamicStyles.modeLabel]}>Şablondan oluştur</Text>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Şablondan oluştur</Text>
           {mode === 'from_template' && <Text style={styles.checkmark}>✓</Text>}
         </Pressable>
       </View>
@@ -299,7 +290,7 @@ export default function ReviseScreen() {
       {/* Shift Selection (single_shift mode) */}
       {mode === 'single_shift' && (
         <>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>Vardiya</Text>
+          <Text style={sectionTitle}>Vardiya</Text>
           <View style={styles.shiftGrid}>
             {visibleShiftTypes.map((shift) => (
               <Pressable
@@ -340,27 +331,27 @@ export default function ReviseScreen() {
       {/* Template Selection (from_template mode) */}
       {mode === 'from_template' && (
         <>
-          <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>Şablon</Text>
-          <View style={[styles.section, dynamicStyles.section]}>
+          <Text style={sectionTitle}>Şablon</Text>
+          <View style={card}>
             {sortTemplatesForDisplay(templates, firstTemplateId).map((template) => (
               <Pressable
                 key={template.id}
                 style={[
-                  styles.templateRow,
-                  { borderBottomColor: colors.borderLight },
-                  selectedTemplateId === template.id &&
-                    styles.templateRowSelected,
+                  styles.row,
+                  styles.rowDivider,
+                  divider,
+                  selectedTemplateId === template.id && selectedRow,
                 ]}
                 onPress={() => setSelectedTemplateId(template.id)}
               >
                 <View style={styles.templateInfo}>
-                  <Text style={[styles.templateName, dynamicStyles.templateName]}>
+                  <Text style={[styles.templateName, { color: colors.text }]}>
                     {getTemplateDisplayName(template)}
                   </Text>
-                  <Text style={[styles.templateCycle, dynamicStyles.templateCycle]}>
+                  <Text style={[styles.templateCycle, { color: colors.textMuted }]}>
                     {template.cycleLength} günlük döngü
                   </Text>
-                  <Text style={[styles.templatePattern, dynamicStyles.templatePattern]}>
+                  <Text style={[styles.templatePattern, { color: colors.textSecondary }]}>
                     {getShiftPatternDisplay(template.steps)}
                   </Text>
                 </View>
@@ -372,7 +363,7 @@ export default function ReviseScreen() {
 
             {/* Add New Template Button */}
             <Pressable
-              style={[styles.addTemplateRow, { borderBottomColor: colors.borderLight }]}
+              style={styles.row}
               onPress={handleCreateTemplate}
             >
               <Text style={styles.addTemplateText}>+ Yeni Şablon Oluştur</Text>
@@ -382,13 +373,13 @@ export default function ReviseScreen() {
       )}
 
       {/* Options */}
-      <Text style={[styles.sectionTitle, dynamicStyles.sectionTitle]}>Seçenekler</Text>
-      <View style={[styles.section, dynamicStyles.section]}>
+      <Text style={sectionTitle}>Seçenekler</Text>
+      <View style={card}>
         <Pressable
-          style={[styles.optionRow, { borderBottomColor: colors.borderLight }]}
+          style={[styles.row, styles.rowDivider, divider]}
           onPress={() => setOverrideLocked(!overrideLocked)}
         >
-          <Text style={[styles.optionLabel, dynamicStyles.optionLabel]}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>
             Korunan (🛡️) günlerin üzerine yaz
           </Text>
           <View
@@ -398,10 +389,10 @@ export default function ReviseScreen() {
           </View>
         </Pressable>
         <Pressable
-          style={[styles.optionRow, { borderBottomColor: colors.borderLight }]}
+          style={styles.row}
           onPress={() => setOverrideManual(!overrideManual)}
         >
-          <Text style={[styles.optionLabel, dynamicStyles.optionLabel]}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>
             Elle düzenlenen günlerin üzerine yaz
           </Text>
           <View
@@ -424,24 +415,24 @@ export default function ReviseScreen() {
 
       {/* Actions */}
       <View style={styles.actions}>
-        <Pressable
-          style={[styles.cancelButton, dynamicStyles.cancelButton]}
+        <PressableScale
+          style={[styles.cancelButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.back()}
+          borderRadius={14}
+          pressedScale={0.98}
         >
-          <Text style={[styles.cancelButtonText, dynamicStyles.cancelButtonText]}>
-            İptal
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.reviseButton,
-            (!startDate || !endDate) && styles.reviseButtonDisabled,
-          ]}
+          <Text style={[styles.cancelButtonText, { color: colors.textMuted }]}>İptal</Text>
+        </PressableScale>
+        <PressableScale
+          style={[styles.reviseButton, !canApply && styles.reviseButtonDisabled]}
           onPress={handleRevise}
-          disabled={!startDate || !endDate}
+          disabled={!canApply}
+          borderRadius={14}
+          pressedScale={0.98}
+          rippleColor="rgba(255,255,255,0.22)"
         >
           <Text style={styles.reviseButtonText}>Uygula</Text>
-        </Pressable>
+        </PressableScale>
       </View>
     </ScrollView>
   );
@@ -451,24 +442,32 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  contentContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
   sectionTitle: {
     fontSize: 13,
     fontWeight: '600',
     textTransform: 'uppercase',
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 8,
+    letterSpacing: 0.5,
+    marginBottom: 12,
+    marginLeft: 4,
   },
-  section: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    padding: 16,
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 24,
+  },
+  calendarCard: {
+    padding: 12,
   },
   selectedRange: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   monthNav: {
     flexDirection: 'row',
@@ -477,16 +476,19 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   monthNavButton: {
-    padding: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   monthNavText: {
-    fontSize: 18,
-    color: '#3B82F6',
+    fontSize: 20,
     fontWeight: '600',
   },
   monthNavTitle: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   dayHeaders: {
     flexDirection: 'row',
@@ -504,48 +506,45 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: '14.28%',
-    aspectRatio: 1,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayCellInRange: {
-    backgroundColor: '#DBEAFE',
-  },
   dayCellStart: {
     backgroundColor: '#3B82F6',
-    borderTopLeftRadius: 8,
-    borderBottomLeftRadius: 8,
+    borderTopLeftRadius: 10,
+    borderBottomLeftRadius: 10,
   },
   dayCellEnd: {
     backgroundColor: '#3B82F6',
-    borderTopRightRadius: 8,
-    borderBottomRightRadius: 8,
+    borderTopRightRadius: 10,
+    borderBottomRightRadius: 10,
   },
   dayText: {
     fontSize: 14,
   },
   dayTextInRange: {
-    color: '#1E40AF',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   dayTextStartEnd: {
     color: '#fff',
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  modeRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
     paddingVertical: 14,
+  },
+  rowDivider: {
     borderBottomWidth: 1,
   },
-  modeRowSelected: {
-    backgroundColor: '#EFF6FF',
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
-  },
-  modeLabel: {
-    fontSize: 16,
+  rowLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '500',
   },
   checkmark: {
     fontSize: 20,
@@ -555,51 +554,36 @@ const styles = StyleSheet.create({
   shiftGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    padding: 12,
     gap: 8,
+    marginBottom: 24,
   },
   shiftCard: {
-    width: '30%',
+    width: '31%',
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 2,
     alignItems: 'center',
-    backgroundColor: '#fff',
   },
   shiftCode: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#1F2937',
   },
   shiftCodeSelected: {
     color: '#fff',
   },
   shiftName: {
     fontSize: 12,
-    color: '#6B7280',
     marginTop: 4,
   },
   shiftNameSelected: {
     color: '#fff',
   },
-  templateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  templateRowSelected: {
-    backgroundColor: '#EFF6FF',
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
-  },
   templateInfo: {
     flex: 1,
   },
   templateName: {
-    fontSize: 16,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '600',
   },
   templateCycle: {
     fontSize: 13,
@@ -608,33 +592,18 @@ const styles = StyleSheet.create({
   templatePattern: {
     fontSize: 12,
     marginTop: 4,
-    fontFamily: 'monospace',
-  },
-  addTemplateRow: {
-    paddingVertical: 14,
-    borderBottomWidth: 1,
   },
   addTemplateText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#3B82F6',
-    fontWeight: '500',
-  },
-  optionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  optionLabel: {
-    fontSize: 16,
+    fontWeight: '600',
   },
   checkbox: {
     width: 24,
     height: 24,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: '#D1D5DB',
+    borderColor: '#9CA3AF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -648,9 +617,9 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   warning: {
-    margin: 16,
-    padding: 12,
-    borderRadius: 8,
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 24,
   },
   warningText: {
     fontSize: 14,
@@ -658,12 +627,11 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: 12,
-    padding: 16,
   },
   cancelButton: {
     flex: 1,
-    padding: 16,
-    borderRadius: 12,
+    paddingVertical: 16,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
   },
@@ -672,18 +640,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   reviseButton: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#F59E0B',
+    flex: 1.5,
+    paddingVertical: 16,
+    borderRadius: 14,
+    backgroundColor: '#3B82F6',
     alignItems: 'center',
   },
   reviseButtonDisabled: {
-    backgroundColor: '#D1D5DB',
+    backgroundColor: '#9CA3AF',
   },
   reviseButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
     color: '#fff',
   },
 });

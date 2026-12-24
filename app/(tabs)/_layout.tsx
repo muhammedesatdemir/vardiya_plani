@@ -42,6 +42,8 @@ export default function TabLayout() {
           backgroundColor: colors.primary,
         },
         headerTintColor: '#fff',
+        // Yığın ekranlarıyla aynı hizada dursun.
+        headerTitleAlign: 'center',
         headerTitleStyle: {
           fontWeight: 'bold',
         },
@@ -58,7 +60,6 @@ export default function TabLayout() {
               <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.brandProduct}>Demrivo</Text>
             </View>
           ),
-          headerTitleAlign: 'center',
         }}
       />
       <Tabs.Screen

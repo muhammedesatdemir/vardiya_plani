@@ -20,13 +20,13 @@ import {
   Pressable,
   ScrollView,
   Share,
-  Alert,
   Platform,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../../stores';
+import { showDialog } from '../../stores/dialogStore';
 import { useTheme } from '../../context';
 import { formatDurationTR } from '../../utils/duration';
 import {
@@ -110,11 +110,15 @@ export function SummarySheet({ visible, onClose }: SummarySheetProps) {
       shareText(false);
       return;
     }
-    Alert.alert('Tutarlar da eklensin mi?', 'Saatler her zaman paylaşılır.', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Yalnızca saatler', onPress: () => shareText(false) },
-      { text: 'Tutarlarla', onPress: () => shareText(true) },
-    ]);
+    showDialog({
+      title: 'Tutarlar da eklensin mi?',
+      message: 'Saatler her zaman paylaşılır.',
+      buttons: [
+        { text: 'Yalnızca saatler', onPress: () => shareText(false) },
+        { text: 'Tutarlarla', onPress: () => shareText(true) },
+        { text: 'Vazgeç', style: 'cancel' },
+      ],
+    });
   };
 
   const openOvertimeSettings = () => {

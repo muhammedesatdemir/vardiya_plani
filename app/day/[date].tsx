@@ -15,11 +15,11 @@ import {
   TextInput,
   Platform,
   KeyboardAvoidingView,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useScheduleStore, selectActiveTemplate } from '../../src/stores';
+import { showDialog } from '../../src/stores/dialogStore';
 import { isOffCode } from '../../src/constants/shifts';
 import { formatDateTR, parseISODate, isValidISODate } from '../../src/utils/date';
 import { getHolidayName, isFullDayHoliday } from '../../src/constants/holidays';
@@ -209,15 +209,14 @@ export default function DayEditScreen() {
       deleteDay(date);
       router.back();
     };
-    const message = 'Bu günün vardiyası, notu ve mesai kayıtları silinecek.';
-    if (Platform.OS === 'web') {
-      if (window.confirm(message)) clear();
-      return;
-    }
-    Alert.alert('Günü temizle?', message, [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Sil', style: 'destructive', onPress: clear },
-    ]);
+    showDialog({
+      title: 'Günü temizle?',
+      message: 'Bu günün vardiyası, notu ve mesai kayıtları silinecek.',
+      buttons: [
+        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Sil', style: 'destructive', onPress: clear },
+      ],
+    });
   };
 
   const handleShiftSelect = (code: string) => {

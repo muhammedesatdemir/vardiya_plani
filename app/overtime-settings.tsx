@@ -5,7 +5,7 @@
  * - İsteğe bağlı net maaş / saat ücreti, "hangi aydan itibaren" geçmişiyle
  *   (zam olunca geçmiş aylar eski maaşla hesaplanmaya devam eder)
  *
- * Maaş bilgisi yalnızca cihazda tutulur; CSV'ye yazılmaz.
+ * Maaş bilgisi cihazda tutulur; CSV'ye yazılmaz, yalnızca yedek dosyasına girer.
  */
 
 import { useState } from 'react';
@@ -15,12 +15,12 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Alert,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../src/stores';
+import { showDialog } from '../src/stores/dialogStore';
 import { useTheme } from '../src/context';
 import { PressableScale, RateSelector } from '../src/components/ui';
 import { getMonthNameTR } from '../src/utils/turkish';
@@ -79,7 +79,10 @@ export default function OvertimeSettingsScreen() {
   const handleSaveSalary = () => {
     const amount = parseAmountInput(amountText);
     if (amount === null) {
-      Alert.alert('Tutar geçersiz', 'Lütfen sıfırdan büyük bir tutar girin (örn. 30.000).');
+      showDialog({
+        title: 'Tutar geçersiz',
+        message: 'Lütfen sıfırdan büyük bir tutar girin (örn. 30.000).',
+      });
       return;
     }
     const from = `${fromYear}-${String(fromMonth).padStart(2, '0')}`;
@@ -88,14 +91,18 @@ export default function OvertimeSettingsScreen() {
   };
 
   const handleRemove = (entry: SalaryEntry) => {
-    Alert.alert('Kayıt silinsin mi?', describeEntry(entry), [
-      { text: 'Vazgeç', style: 'cancel' },
-      {
-        text: 'Sil',
-        style: 'destructive',
-        onPress: () => updateSettings({ salaryHistory: removeSalaryEntry(history, entry.from) }),
-      },
-    ]);
+    showDialog({
+      title: 'Kayıt silinsin mi?',
+      message: describeEntry(entry),
+      buttons: [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => updateSettings({ salaryHistory: removeSalaryEntry(history, entry.from) }),
+        },
+      ],
+    });
   };
 
   return (
@@ -241,8 +248,8 @@ export default function OvertimeSettingsScreen() {
         {/* Bilgi */}
         <View style={[styles.infoBox, { backgroundColor: colors.surfaceSecondary }]}>
           <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-            🔒 Maaş bilgisi yalnızca bu cihazda tutulur, hiçbir yere gönderilmez ve
-            dışa aktarılan dosyaya yazılmaz.
+            🔒 Uygulama maaş bilginizi hiçbir yere göndermez ve CSV dosyasına yazmaz.
+            Maaş yalnızca sizin aldığınız yedek dosyasında yer alır.
           </Text>
           <Text style={[styles.infoText, { color: colors.textSecondary }]}>
             Tutarlar net maaşınıza göre yaklaşıktır. Fazla mesaiden vergi kesildiği

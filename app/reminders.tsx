@@ -359,6 +359,7 @@ export default function RemindersScreen() {
               value={reminderSettings.enabled}
               onValueChange={handleEnabledChange}
               trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor="#FFFFFF"
               accessibilityLabel="Vardiya hatırlatıcılarını aç"
               disabled={Platform.OS === 'web'}
             />
@@ -481,6 +482,7 @@ export default function RemindersScreen() {
                   value={reminderSettings.preShiftEnabled}
                   onValueChange={(preShiftEnabled) => saveSettings({ preShiftEnabled })}
                   trackColor={{ false: colors.border, true: colors.primary }}
+                  thumbColor="#FFFFFF"
                 />
               </View>
 

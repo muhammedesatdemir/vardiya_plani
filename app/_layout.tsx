@@ -25,11 +25,13 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { Alert, AppState, View, useWindowDimensions } from 'react-native';
+import { AppState, View, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../src/context';
 import { useScheduleStore } from '../src/stores';
+import { showDialog } from '../src/stores/dialogStore';
+import { DialogHost } from '../src/components/ui';
 import { getFileRepository } from '../src/repositories/fileRepository';
 import { mark as startupMark } from '../src/utils/startupTimer';
 import {
@@ -198,17 +200,20 @@ export default function RootLayout() {
   useEffect(() => {
     const issue = getFileRepository().consumeLoadIssue();
     if (!issue) return;
-    Alert.alert(
-      'Kayıtlı veri okunamadı',
-      issue === 'restored-from-backup'
-        ? 'Bir önceki kayıt geri yüklendi. Son yaptığınız değişikliği kontrol edin.'
-        : 'Uygulama varsayılan ayarlarla açıldı. Okunamayan dosya cihazda saklanıyor.',
-    );
+    showDialog({
+      title: 'Kayıtlı veri okunamadı',
+      message:
+        issue === 'restored-from-backup'
+          ? 'Bir önceki kayıt geri yüklendi. Son yaptığınız değişikliği kontrol edin.'
+          : 'Uygulama varsayılan ayarlarla açıldı. Okunamayan dosya cihazda saklanıyor.',
+      tone: 'danger',
+    });
   }, []);
 
   return (
     <ThemeProvider>
       <NavigationContent />
+      <DialogHost />
     </ThemeProvider>
   );
 }

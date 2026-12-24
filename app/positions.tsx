@@ -14,13 +14,13 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Alert,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../src/stores';
+import { showDialog } from '../src/stores/dialogStore';
 import { useTheme } from '../src/context';
 import { PressableScale } from '../src/components/ui';
 import { getTodayISO } from '../src/utils/date';
@@ -55,7 +55,7 @@ export default function PositionsScreen() {
   const handleAdd = () => {
     const error = validatePositionName(newName, positions);
     if (error) {
-      Alert.alert('Eklenemedi', error);
+      showDialog({ title: 'Eklenemedi', message: error });
       return;
     }
     savePosition({ id: `pos_${Date.now()}`, name: newName.trim() });
@@ -65,7 +65,7 @@ export default function PositionsScreen() {
   const handleRename = (p: Position) => {
     const error = validatePositionName(editName, positions, p.id);
     if (error) {
-      Alert.alert('Kaydedilemedi', error);
+      showDialog({ title: 'Kaydedilemedi', message: error });
       return;
     }
     savePosition({ ...p, name: editName.trim() });
@@ -73,10 +73,10 @@ export default function PositionsScreen() {
   };
 
   const handleRemove = (p: Position) => {
-    Alert.alert(
-      `"${p.name}" kaldırılsın mı?`,
-      'Bu görev daha önce kullanıldıysa geçmiş kayıtlar kaybolmasın diye silinmez, arşivlenir.',
-      [
+    showDialog({
+      title: `"${p.name}" kaldırılsın mı?`,
+      message: 'Bu görev daha önce kullanıldıysa geçmiş kayıtlar kaybolmasın diye silinmez, arşivlenir.',
+      buttons: [
         { text: 'Vazgeç', style: 'cancel' },
         {
           text: 'Kaldır',
@@ -88,13 +88,16 @@ export default function PositionsScreen() {
           },
         },
       ],
-    );
+    });
   };
 
   const handleRestore = (p: Position) => {
     const error = validatePositionName(p.name, positions, p.id);
     if (error) {
-      Alert.alert('Geri alınamadı', 'Aynı adda aktif bir görev var. Önce onu yeniden adlandırın.');
+      showDialog({
+        title: 'Geri alınamadı',
+        message: 'Aynı adda aktif bir görev var. Önce onu yeniden adlandırın.',
+      });
       return;
     }
     savePosition({ ...p, archived: false });
@@ -105,12 +108,12 @@ export default function PositionsScreen() {
     const isFirst = !history || history.length === 0;
     const name = active.find((p) => p.id === positionId)?.name ?? 'Varsayılan yok';
     const monthStart = `${today.slice(0, 8)}01`;
-    Alert.alert(
-      'Hangi tarihten itibaren?',
-      isFirst
+    showDialog({
+      title: 'Hangi tarihten itibaren?',
+      message: isFirst
         ? `"${name}" daha önceki çalışma günleriniz için de geçerli olsun mu?`
         : `"${name}" hangi tarihten itibaren geçerli olsun? Önceki günler değişmez.`,
-      isFirst
+      buttons: isFirst
         ? [
             { text: 'Vazgeç', style: 'cancel' },
             { text: 'Bugünden', onPress: () => setDefaultPosition(positionId, today) },
@@ -121,7 +124,7 @@ export default function PositionsScreen() {
             { text: 'Bu ayın başından', onPress: () => setDefaultPosition(positionId, monthStart) },
             { text: 'Bugünden', onPress: () => setDefaultPosition(positionId, today) },
           ],
-    );
+    });
   };
 
   return (

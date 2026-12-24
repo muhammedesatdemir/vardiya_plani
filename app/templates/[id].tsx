@@ -5,7 +5,7 @@
  * Premium UI/UX with modern interactions.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,215 +13,16 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  Modal,
-  Animated,
   Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../../src/stores';
 import { useTheme } from '../../src/context';
+import { showDialog } from '../../src/stores/dialogStore';
 import { PressableScale } from '../../src/components/ui';
 
 import { getTemplateDisplayName } from '../../src/utils/templateDisplay';
-// ============================================
-// CUSTOM ALERT MODAL
-// ============================================
-
-interface AlertModalProps {
-  visible: boolean;
-  title: string;
-  message: string;
-  buttons: Array<{
-    text: string;
-    style?: 'default' | 'cancel' | 'destructive';
-    onPress?: () => void;
-  }>;
-  onClose: () => void;
-}
-
-function AlertModal({ visible, title, message, buttons, onClose }: AlertModalProps) {
-  const { colors } = useTheme();
-  const scaleAnim = useRef(new Animated.Value(0.9)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          useNativeDriver: true,
-          tension: 100,
-          friction: 8,
-        }),
-        Animated.timing(opacityAnim, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0.9);
-      opacityAnim.setValue(0);
-    }
-  }, [visible]);
-
-  const handleButtonPress = (onPress?: () => void) => {
-    Animated.parallel([
-      Animated.timing(scaleAnim, {
-        toValue: 0.9,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacityAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      onClose();
-      onPress?.();
-    });
-  };
-
-  return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent>
-      <Animated.View style={[alertStyles.overlay, { opacity: opacityAnim }]}>
-        <Animated.View
-          style={[
-            alertStyles.container,
-            { backgroundColor: colors.surface, transform: [{ scale: scaleAnim }] },
-          ]}
-        >
-          {/* Icon */}
-          <View style={[alertStyles.iconContainer, { backgroundColor: '#FEE2E2' }]}>
-            <Text style={alertStyles.iconText}>!</Text>
-          </View>
-
-          {/* Content */}
-          <Text style={[alertStyles.title, { color: colors.text }]}>{title}</Text>
-          <Text style={[alertStyles.message, { color: colors.textSecondary }]}>{message}</Text>
-
-          {/* Buttons */}
-          <View style={alertStyles.buttonContainer}>
-            {buttons.map((button, index) => {
-              const isDestructive = button.style === 'destructive';
-              const isCancel = button.style === 'cancel';
-              return (
-                <Pressable
-                  key={index}
-                  style={({ pressed }) => [
-                    alertStyles.button,
-                    isDestructive && alertStyles.buttonDestructive,
-                    isCancel && [alertStyles.buttonCancel, { borderColor: colors.border }],
-                    !isDestructive && !isCancel && alertStyles.buttonPrimary,
-                    pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
-                  ]}
-                  onPress={() => handleButtonPress(button.onPress)}
-                >
-                  <Text
-                    style={[
-                      alertStyles.buttonText,
-                      isDestructive && alertStyles.buttonTextDestructive,
-                      isCancel && [alertStyles.buttonTextCancel, { color: colors.textMuted }],
-                    ]}
-                  >
-                    {button.text}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Animated.View>
-      </Animated.View>
-    </Modal>
-  );
-}
-
-const alertStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 32,
-  },
-  container: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.15,
-        shadowRadius: 24,
-      },
-      android: {
-        elevation: 12,
-      },
-    }),
-  },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  iconText: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#DC2626',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  message: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  buttonContainer: {
-    width: '100%',
-    gap: 10,
-  },
-  button: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  buttonPrimary: {
-    backgroundColor: '#3B82F6',
-  },
-  buttonDestructive: {
-    backgroundColor: '#DC2626',
-  },
-  buttonCancel: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-  },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  buttonTextDestructive: {
-    color: '#FFFFFF',
-  },
-  buttonTextCancel: {
-    color: '#6B7280',
-  },
-});
-
 // ============================================
 // MAIN COMPONENT
 // ============================================
@@ -254,36 +55,12 @@ export default function TemplateDetailScreen() {
   const [selectedStepIndex, setSelectedStepIndex] = useState<number | null>(null);
   const [inputFocused, setInputFocused] = useState(false);
 
-  // Alert state
-  const [alertConfig, setAlertConfig] = useState<{
-    visible: boolean;
-    title: string;
-    message: string;
-    buttons: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }>;
-  }>({
-    visible: false,
-    title: '',
-    message: '',
-    buttons: [],
-  });
-
-  const showAlert = (
-    title: string,
-    message: string,
-    buttons: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }> = [{ text: 'Tamam' }]
-  ) => {
-    setAlertConfig({ visible: true, title, message, buttons });
-  };
-
-  const hideAlert = () => {
-    setAlertConfig((prev) => ({ ...prev, visible: false }));
-  };
-
   useEffect(() => {
     if (!isNew && !existingTemplate) {
-      showAlert('Hata', 'Şablon bulunamadı.', [
-        { text: 'Tamam', onPress: () => router.back() },
-      ]);
+      showDialog({
+        title: 'Şablon bulunamadı',
+        buttons: [{ text: 'Tamam', onPress: () => router.back() }],
+      });
     }
   }, [isNew, existingTemplate]);
 
@@ -302,7 +79,7 @@ export default function TemplateDetailScreen() {
 
   const removeStep = (index: number) => {
     if (steps.length <= 2) {
-      showAlert('Uyarı', 'Döngü en az 2 gün olmalıdır.');
+      showDialog({ title: 'Uyarı', message: 'Döngü en az 2 gün olmalıdır.' });
       return;
     }
     const newSteps = steps.filter((_, i) => i !== index);
@@ -312,12 +89,12 @@ export default function TemplateDetailScreen() {
 
   const handleSave = () => {
     if (!name.trim()) {
-      showAlert('Eksik Bilgi', 'Lütfen şablon için bir isim girin.');
+      showDialog({ title: 'Eksik bilgi', message: 'Lütfen şablon için bir isim girin.' });
       return;
     }
 
     if (steps.length < 2) {
-      showAlert('Uyarı', 'Döngü en az 2 gün olmalıdır.');
+      showDialog({ title: 'Uyarı', message: 'Döngü en az 2 gün olmalıdır.' });
       return;
     }
 
@@ -348,14 +125,14 @@ export default function TemplateDetailScreen() {
     if (!existingTemplate) return;
 
     if (existingTemplate.isDefault) {
-      showAlert('Uyarı', 'Sistem şablonları silinemez.');
+      showDialog({ title: 'Uyarı', message: 'Sistem şablonları silinemez.' });
       return;
     }
 
-    showAlert(
-      'Şablonu Sil',
-      `"${getTemplateDisplayName(existingTemplate)}" şablonunu silmek istediğinize emin misiniz?`,
-      [
+    showDialog({
+      title: 'Şablon silinsin mi?',
+      message: `"${getTemplateDisplayName(existingTemplate)}" şablonu silinecek.`,
+      buttons: [
         { text: 'Vazgeç', style: 'cancel' },
         {
           text: 'Sil',
@@ -365,8 +142,8 @@ export default function TemplateDetailScreen() {
             router.back();
           },
         },
-      ]
-    );
+      ],
+    });
   };
 
   const getShiftColor = (code: string): string => {
@@ -589,15 +366,6 @@ export default function TemplateDetailScreen() {
           </PressableScale>
         </View>
       )}
-
-      {/* ========== ALERT MODAL ========== */}
-      <AlertModal
-        visible={alertConfig.visible}
-        title={alertConfig.title}
-        message={alertConfig.message}
-        buttons={alertConfig.buttons}
-        onClose={hideAlert}
-      />
     </View>
   );
 }

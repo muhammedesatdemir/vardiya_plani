@@ -13,13 +13,13 @@ import {
   Pressable,
   ScrollView,
   Platform,
-  Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore, selectActiveTemplate } from '../src/stores';
 import { PressableScale } from '../src/components/ui';
+import { showDialog } from '../src/stores/dialogStore';
 import { getMonthNameTR } from '../src/utils/turkish';
 import { getCurrentYearMonth, getTodayISO } from '../src/utils/date';
 import { useTheme } from '../src/context';
@@ -31,181 +31,6 @@ type RangePreset = 'this_month' | 'next_3_months' | 'next_6_months' | 'until_yea
 
 const SEGMENT_TRACK_PADDING = 4;
 const SEGMENT_GAP = 2;
-
-// Success modal state tipi
-interface SuccessModalState {
-  visible: boolean;
-  generated: number;
-  skipped: number;
-}
-
-// ============================================
-// SUCCESS MODAL COMPONENT
-// ============================================
-
-interface SuccessModalProps {
-  visible: boolean;
-  generated: number;
-  skipped: number;
-  onClose: () => void;
-}
-
-function SuccessModal({ visible, generated, skipped, onClose }: SuccessModalProps) {
-  const { colors } = useTheme();
-
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-    >
-      <View style={successModalStyles.overlay}>
-        <View style={[successModalStyles.container, { backgroundColor: colors.surface }]}>
-          {/* Success Icon */}
-          <View style={successModalStyles.iconContainer}>
-            <LinearGradient
-              colors={['#10B981', '#059669']}
-              style={successModalStyles.iconGradient}
-            >
-              <Text style={successModalStyles.iconText}>✓</Text>
-            </LinearGradient>
-          </View>
-
-          {/* Title */}
-          <Text style={[successModalStyles.title, { color: colors.text }]}>
-            Plan Hazır
-          </Text>
-
-          {/* Stats */}
-          <View style={successModalStyles.statsContainer}>
-            <View style={[successModalStyles.statBox, { backgroundColor: colors.surfaceSecondary }]}>
-              <Text style={[successModalStyles.statNumber, { color: colors.primary }]}>
-                {generated}
-              </Text>
-              <Text style={[successModalStyles.statLabel, { color: colors.textMuted }]}>
-                gün oluşturuldu
-              </Text>
-            </View>
-
-            {skipped > 0 && (
-              <View style={[successModalStyles.statBox, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text style={[successModalStyles.statNumber, { color: '#F59E0B' }]}>
-                  {skipped}
-                </Text>
-                <Text style={[successModalStyles.statLabel, { color: colors.textMuted }]}>
-                  gün korundu
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Action Button */}
-          <PressableScale
-            style={successModalStyles.button}
-            onPress={onClose}
-            rippleColor="rgba(255,255,255,0.2)"
-            borderRadius={14}
-          >
-            <Text style={successModalStyles.buttonText}>Tamam</Text>
-          </PressableScale>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-const successModalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  container: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: 24,
-    padding: 28,
-    alignItems: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.15,
-        shadowRadius: 24,
-      },
-      android: {
-        elevation: 12,
-      },
-    }),
-  },
-  iconContainer: {
-    marginBottom: 20,
-  },
-  iconGradient: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconText: {
-    color: '#FFFFFF',
-    fontSize: 32,
-    fontWeight: 'bold',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    marginBottom: 20,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
-    width: '100%',
-  },
-  statBox: {
-    flex: 1,
-    padding: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  button: {
-    width: '100%',
-    paddingVertical: 16,
-    borderRadius: 14,
-    backgroundColor: '#3B82F6',
-    alignItems: 'center',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#3B82F6',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '600',
-  },
-});
 
 // ============================================
 // MAIN COMPONENT
@@ -261,13 +86,6 @@ export default function GenerateScreen() {
   const [preserveCustomDays, setPreserveCustomDays] = useState(true);
   const [rangeTrackWidth, setRangeTrackWidth] = useState(0);
   const [startTrackWidth, setStartTrackWidth] = useState(0);
-
-  // Success modal state
-  const [successModal, setSuccessModal] = useState<SuccessModalState>({
-    visible: false,
-    generated: 0,
-    skipped: 0,
-  });
 
   // Calculate months based on range preset
   const selectedMonths = useMemo(() => {
@@ -355,17 +173,14 @@ export default function GenerateScreen() {
       totalSkipped += result.skipped;
     });
 
-    // Success modal'ı göster
-    setSuccessModal({
-      visible: true,
-      generated: totalGenerated,
-      skipped: totalSkipped,
+    showDialog({
+      title: 'Plan hazır',
+      message:
+        `${totalGenerated} gün oluşturuldu` +
+        (totalSkipped > 0 ? `, ${totalSkipped} gün korundu.` : '.'),
+      tone: 'success',
+      buttons: [{ text: 'Tamam', onPress: () => router.back() }],
     });
-  };
-
-  const handleSuccessModalClose = () => {
-    setSuccessModal({ visible: false, generated: 0, skipped: 0 });
-    router.back();
   };
 
   // Dönem butonları için bilgi
@@ -774,14 +589,6 @@ export default function GenerateScreen() {
           </PressableScale>
         </View>
       </ScrollView>
-
-      {/* Success Modal */}
-      <SuccessModal
-        visible={successModal.visible}
-        generated={successModal.generated}
-        skipped={successModal.skipped}
-        onClose={handleSuccessModalClose}
-      />
     </>
   );
 }

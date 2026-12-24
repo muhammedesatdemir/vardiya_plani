@@ -65,9 +65,6 @@ export default function ShiftTimesScreen() {
       >
         {/* Hero header */}
         <View style={styles.hero}>
-          <Text style={[styles.heroTitle, { color: colors.text }]}>
-            Vardiya Saatleri
-          </Text>
           <Text style={[styles.heroSubtitle, { color: colors.textSecondary }]}>
             Vardiyalarının saatlerini kendine göre düzenle. Bu saatler tüm
             planlarda otomatik kullanılır. Başlangıç ve bitişi aynı girersen
@@ -605,12 +602,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingTop: 4,
     paddingBottom: 20,
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    marginBottom: 8,
   },
   heroSubtitle: {
     fontSize: 14,

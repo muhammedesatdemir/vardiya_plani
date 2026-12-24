@@ -12,13 +12,12 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  Modal,
   Platform,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../../src/stores';
+import { showDialog } from '../../src/stores/dialogStore';
 import { useTheme } from '../../src/context';
 import { PressableScale } from '../../src/components/ui';
 import { MAX_FONT_SCALE } from '../../src/constants/typography';
@@ -40,8 +39,6 @@ import { getTemplateDisplayName } from '../../src/utils/templateDisplay';
 // Sürüm metni app.json'dan gelir (elle güncellenen sabit metin yerine).
 const APP_VERSION = Constants.expoConfig?.version ?? '';
 
-type ModalType = 'export' | 'delete' | null;
-
 export default function SettingsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -57,9 +54,7 @@ export default function SettingsScreen() {
   const exportData = useScheduleStore((state) => state.exportData);
   const restoreBackup = useScheduleStore((state) => state.restoreBackup);
 
-  const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportFilePath, setExportFilePath] = useState<string | null>(null);
 
   const activeTemplate = templates.find(
     (t) => t.id === settings.activeTemplateId
@@ -100,33 +95,40 @@ export default function SettingsScreen() {
       deleteExportFiles();
       const file = new ExpoFile(Paths.cache, buildExportFileName(new Date()));
       file.write(csvContent);
-      const filePath = file.uri;
 
-      setExportFilePath(filePath);
-      setActiveModal('export');
+      showDialog({
+        title: 'Dışa aktarma hazır',
+        message: 'Vardiya planınız Excel uyumlu dosya olarak hazırlandı.',
+        tone: 'success',
+        buttons: [
+          { text: 'Kapat', style: 'cancel', onPress: deleteExportFiles },
+          { text: 'Paylaş', onPress: () => void shareExport(file.uri) },
+        ],
+      });
     } catch (error) {
       if (__DEV__) {
         console.error('Export failed:', error);
       }
-      Alert.alert('Hata', 'Dosya oluşturulurken bir hata oluştu.');
+      showDialog({ title: 'Hata', message: 'Dosya oluşturulurken bir hata oluştu.', tone: 'danger' });
     } finally {
       setIsExporting(false);
     }
   };
 
-  const handleShareExport = async () => {
-    if (!exportFilePath) return;
+  const showSharingUnavailable = () =>
+    showDialog({ title: 'Hata', message: 'Paylaşım bu cihazda desteklenmiyor.', tone: 'danger' });
 
+  const shareExport = async (filePath: string) => {
     try {
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
-        await Sharing.shareAsync(exportFilePath, {
+        await Sharing.shareAsync(filePath, {
           mimeType: 'text/csv',
           dialogTitle: 'Vardiya Planını Paylaş',
           UTI: 'public.comma-separated-values-text',
         });
       } else {
-        Alert.alert('Hata', 'Paylaşım bu cihazda desteklenmiyor.');
+        showSharingUnavailable();
       }
     } catch (error) {
       if (__DEV__) {
@@ -135,20 +137,12 @@ export default function SettingsScreen() {
     }
     // Paylaşım menüsü kapandıktan sonra önbellekteki kopyayı sil.
     deleteExportFiles();
-    setExportFilePath(null);
-    setActiveModal(null);
-  };
-
-  const closeExportModal = () => {
-    deleteExportFiles();
-    setExportFilePath(null);
-    setActiveModal(null);
   };
 
   const shareBackup = async () => {
     try {
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('Hata', 'Paylaşım bu cihazda desteklenmiyor.');
+        showSharingUnavailable();
         return;
       }
       // Alıcı uygulama dosyayı sonradan okuyabileceği için hemen silinmez;
@@ -165,7 +159,7 @@ export default function SettingsScreen() {
       if (__DEV__) {
         console.error('Backup share failed:', error);
       }
-      Alert.alert('Hata', 'Yedek paylaşılamadı.');
+      showDialog({ title: 'Hata', message: 'Yedek paylaşılamadı.', tone: 'danger' });
     }
   };
 
@@ -175,22 +169,30 @@ export default function SettingsScreen() {
       const folder = await Directory.pickDirectoryAsync();
       const fileName = buildBackupFileName(new Date());
       folder.createFile(fileName, 'application/json').write(exportData());
-      Alert.alert('Yedek kaydedildi', fileName);
+      showDialog({ title: 'Yedek kaydedildi', message: fileName, tone: 'success' });
     } catch (error) {
       if (error instanceof Error && /cancel/i.test(error.message)) return;
       if (__DEV__) {
         console.error('Backup save failed:', error);
       }
-      Alert.alert('Hata', 'Yedek bu klasöre kaydedilemedi. Başka bir klasör deneyin.');
+      showDialog({
+        title: 'Hata',
+        message: 'Yedek bu klasöre kaydedilemedi. Başka bir klasör deneyin.',
+        tone: 'danger',
+      });
     }
   };
 
   const handleBackup = () => {
-    Alert.alert('Yedek al', 'Yedek dosyası maaş dahil tüm verilerinizi içerir.', [
-      { text: 'Vazgeç', style: 'cancel' },
-      { text: 'Paylaş', onPress: () => void shareBackup() },
-      { text: 'Klasöre kaydet', onPress: () => void saveBackupToFolder() },
-    ]);
+    showDialog({
+      title: 'Yedek al',
+      message: 'Yedek dosyası maaş dahil tüm verilerinizi içerir.',
+      buttons: [
+        { text: 'Klasöre kaydet', onPress: () => void saveBackupToFolder() },
+        { text: 'Paylaş', onPress: () => void shareBackup() },
+        { text: 'Vazgeç', style: 'cancel' },
+      ],
+    });
   };
 
   const handleRestore = async () => {
@@ -202,43 +204,56 @@ export default function SettingsScreen() {
       if (!file) return;
       const result = parseBackup(await file.text());
       if (!result.ok) {
-        Alert.alert('Geri yüklenemedi', result.error);
+        showDialog({ title: 'Geri yüklenemedi', message: result.error, tone: 'danger' });
         return;
       }
       const dayCount = Object.keys(result.data.plannedDays).length;
-      Alert.alert(
-        'Yedek geri yüklensin mi?',
-        `Yedekte ${dayCount} planlı gün var. Şu anki tüm verileriniz bununla değiştirilecek.`,
-        [
+      showDialog({
+        title: 'Yedek geri yüklensin mi?',
+        message: `Yedekte ${dayCount} planlı gün var. Şu anki tüm verileriniz bununla değiştirilecek.`,
+        buttons: [
           { text: 'Vazgeç', style: 'cancel' },
           {
             text: 'Geri yükle',
             style: 'destructive',
             onPress: () => {
               restoreBackup(result.data);
-              Alert.alert('Tamamlandı', 'Veriler yedekten geri yüklendi.');
+              showDialog({
+                title: 'Tamamlandı',
+                message: 'Veriler yedekten geri yüklendi.',
+                tone: 'success',
+              });
             },
           },
         ],
-      );
+      });
     } catch (error) {
       // Seçiciyi kapatmak da hata olarak döner; bu durumda sessiz kalınır.
       if (error instanceof Error && /cancel/i.test(error.message)) return;
       if (__DEV__) {
         console.error('Restore failed:', error);
       }
-      Alert.alert('Hata', 'Dosya okunamadı.');
+      showDialog({ title: 'Hata', message: 'Dosya okunamadı.', tone: 'danger' });
     }
   };
 
   const handleClearData = () => {
-    setActiveModal('delete');
-  };
-
-  const confirmDelete = () => {
-    deleteExportFiles();
-    clearAllData();
-    setActiveModal(null);
+    showDialog({
+      title: 'Tüm veriler silinsin mi?',
+      message:
+        'Bu işlem geri alınamaz. Tüm vardiya planlarınız, notlarınız, mesai ve görev kayıtlarınız, maaş bilginiz ve ayarlarınız kalıcı olarak silinecektir.',
+      buttons: [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => {
+            deleteExportFiles();
+            clearAllData();
+          },
+        },
+      ],
+    });
   };
 
   return (
@@ -537,7 +552,11 @@ export default function SettingsScreen() {
             >
               <View style={styles.rowLeft}>
                 <View style={[styles.iconContainer, { backgroundColor: '#3B82F620' }]}>
-                  <Text style={styles.emojiIcon}>💾</Text>
+                  <View style={styles.backupIcon}>
+                    <View style={styles.backupStem} />
+                    <View style={styles.backupHead} />
+                    <View style={styles.backupTray} />
+                  </View>
                 </View>
                 <View style={styles.rowTextBlock}>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Yedek Al</Text>
@@ -560,7 +579,10 @@ export default function SettingsScreen() {
             >
               <View style={styles.rowLeft}>
                 <View style={[styles.iconContainer, { backgroundColor: '#3B82F620' }]}>
-                  <Text style={styles.emojiIcon}>📂</Text>
+                  <View style={styles.restoreIcon}>
+                    <View style={styles.restoreRing} />
+                    <View style={styles.restoreHead} />
+                  </View>
                 </View>
                 <View style={styles.rowTextBlock}>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Yedekten Geri Yükle</Text>
@@ -621,110 +643,6 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </ScrollView>
-
-      {/* Export Modal */}
-      <Modal
-        visible={activeModal === 'export'}
-        transparent
-        animationType="fade"
-        onRequestClose={closeExportModal}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
-            <View style={[styles.modalIconContainer, { backgroundColor: '#10B98120' }]}>
-              <View style={styles.checkIcon}>
-                <View style={[styles.checkShort, { backgroundColor: '#10B981' }]} />
-                <View style={[styles.checkLong, { backgroundColor: '#10B981' }]} />
-              </View>
-            </View>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              Dışa Aktarma Hazır
-            </Text>
-            <Text style={[styles.modalMessage, { color: colors.textSecondary }]}>
-              Vardiya planınız Excel uyumlu dosya olarak hazırlandı. Dosyayı paylaşabilir veya cihazınıza kaydedebilirsiniz.
-            </Text>
-            <View style={styles.modalActions}>
-              <PressableScale
-                style={[
-                  styles.modalButton,
-                  styles.modalButtonSecondary,
-                  { backgroundColor: colors.surfaceSecondary },
-                ]}
-                onPress={closeExportModal}
-                borderRadius={12}
-                pressedScale={0.98}
-              >
-                <Text style={[styles.modalButtonText, { color: colors.text }]}>
-                  Kapat
-                </Text>
-              </PressableScale>
-              <PressableScale
-                style={[styles.modalButton, styles.modalButtonPrimary]}
-                onPress={handleShareExport}
-                borderRadius={12}
-                pressedScale={0.98}
-                rippleColor="rgba(255,255,255,0.22)"
-              >
-                <Text style={[styles.modalButtonText, styles.modalButtonTextPrimary]}>
-                  Paylaş
-                </Text>
-              </PressableScale>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Delete Confirmation Modal */}
-      <Modal
-        visible={activeModal === 'delete'}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setActiveModal(null)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
-            <View style={[styles.modalIconContainer, { backgroundColor: '#EF444420' }]}>
-              <View style={styles.warningIcon}>
-                <View style={[styles.warningLine, { backgroundColor: '#EF4444' }]} />
-                <View style={[styles.warningDot, { backgroundColor: '#EF4444' }]} />
-              </View>
-            </View>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              Tüm veriler silinsin mi?
-            </Text>
-            <Text style={[styles.modalMessage, { color: colors.textSecondary }]}>
-              Bu işlem geri alınamaz. Tüm vardiya planlarınız, notlarınız, mesai ve görev kayıtlarınız, maaş bilginiz ve ayarlarınız kalıcı olarak silinecektir.
-            </Text>
-            <View style={styles.modalActions}>
-              <PressableScale
-                style={[
-                  styles.modalButton,
-                  styles.modalButtonSecondary,
-                  { backgroundColor: colors.surfaceSecondary },
-                ]}
-                onPress={() => setActiveModal(null)}
-                borderRadius={12}
-                pressedScale={0.98}
-              >
-                <Text style={[styles.modalButtonText, { color: colors.text }]}>
-                  Vazgeç
-                </Text>
-              </PressableScale>
-              <PressableScale
-                style={[styles.modalButton, styles.modalButtonDanger]}
-                onPress={confirmDelete}
-                borderRadius={12}
-                pressedScale={0.98}
-                rippleColor="rgba(255,255,255,0.22)"
-              >
-                <Text style={[styles.modalButtonText, styles.modalButtonTextPrimary]}>
-                  Sil
-                </Text>
-              </PressableScale>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -908,6 +826,64 @@ const styles = StyleSheet.create({
     borderRadius: 1,
   },
 
+  // Yedek al: tepsiye inen ok
+  backupIcon: {
+    width: 16,
+    height: 16,
+    alignItems: 'center',
+  },
+  backupStem: {
+    width: 2.2,
+    height: 10,
+    borderRadius: 1,
+    backgroundColor: '#3B82F6',
+  },
+  backupHead: {
+    position: 'absolute',
+    top: 3,
+    width: 7,
+    height: 7,
+    borderRightWidth: 2.2,
+    borderBottomWidth: 2.2,
+    borderColor: '#3B82F6',
+    transform: [{ rotate: '45deg' }],
+  },
+  backupTray: {
+    position: 'absolute',
+    bottom: 0,
+    width: 14,
+    height: 2.2,
+    borderRadius: 1,
+    backgroundColor: '#3B82F6',
+  },
+
+  // Geri yükle: geri dönen ok
+  restoreIcon: {
+    width: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  restoreRing: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: '#3B82F6',
+    borderLeftColor: 'transparent',
+    transform: [{ rotate: '45deg' }],
+  },
+  restoreHead: {
+    position: 'absolute',
+    top: 0,
+    left: 2,
+    width: 5,
+    height: 5,
+    borderLeftWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: '#3B82F6',
+  },
+
   // Trash Icon
   trashIcon: {
     width: 12,
@@ -1009,112 +985,5 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     letterSpacing: 0.3,
     opacity: 0.75,
-  },
-
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-  },
-  modalIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  modalMessage: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  modalButtonSecondary: {
-    // backgroundColor set dynamically
-  },
-  modalButtonPrimary: {
-    backgroundColor: '#3B82F6',
-  },
-  modalButtonDanger: {
-    backgroundColor: '#EF4444',
-  },
-  modalButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  modalButtonTextPrimary: {
-    color: '#fff',
-  },
-  buttonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
-  },
-
-  // Check Icon
-  checkIcon: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkShort: {
-    position: 'absolute',
-    width: 3,
-    height: 10,
-    borderRadius: 1.5,
-    transform: [{ rotate: '-45deg' }, { translateX: -4 }, { translateY: 2 }],
-  },
-  checkLong: {
-    position: 'absolute',
-    width: 3,
-    height: 16,
-    borderRadius: 1.5,
-    transform: [{ rotate: '45deg' }, { translateX: 4 }, { translateY: -1 }],
-  },
-
-  // Warning Icon
-  warningIcon: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-  },
-  warningLine: {
-    width: 3,
-    height: 12,
-    borderRadius: 1.5,
-  },
-  warningDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    marginTop: 3,
   },
 });
