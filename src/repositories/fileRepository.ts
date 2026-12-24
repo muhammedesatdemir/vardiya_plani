@@ -353,6 +353,15 @@ export class FileRepository implements IScheduleRepository {
     return JSON.stringify(data, null, 2);
   }
 
+  importData(data: StorageData): void {
+    this.shiftTypes = data.shiftTypes;
+    this.templates = data.templates;
+    this.plannedDays = { ...data.plannedDays };
+    this.settings = { ...data.settings };
+    this.positions = data.positions ?? [];
+    this.save();
+  }
+
   clearAllData(): void {
     this.shiftTypes = [];
     this.templates = [];

@@ -1,5 +1,5 @@
 /**
- * Dışa aktarılan CSV dosyalarının önbellek temizliği.
+ * Dışa aktarılan CSV ve yedek dosyalarının önbellek temizliği.
  *
  * CSV, paylaşım menüsüne verilebilmesi için Paths.cache altına yazılır.
  * Paylaşımdan sonra ve "Tüm Verileri Sil" sırasında bu dosyalar silinir;
@@ -17,7 +17,7 @@ export function deleteExportFiles(): void {
       if (
         entry instanceof ExpoFile &&
         entry.name.startsWith(EXPORT_FILE_PREFIX) &&
-        entry.name.endsWith('.csv')
+        (entry.name.endsWith('.csv') || entry.name.endsWith('.json'))
       ) {
         try {
           entry.delete();

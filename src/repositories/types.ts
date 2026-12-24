@@ -161,6 +161,11 @@ export interface IScheduleRepository {
   exportAllData(): string;
 
   /**
+   * Replace all data with a validated backup
+   */
+  importData(data: StorageData): void;
+
+  /**
    * Clear all data
    */
   clearAllData(): void;

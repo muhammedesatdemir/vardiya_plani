@@ -15,6 +15,7 @@ import type {
   Position,
 } from '../types';
 import { getRepository } from '../repositories';
+import type { StorageData } from '../repositories/types';
 import {
   generateDays,
   planMonthSegments,
@@ -120,6 +121,8 @@ interface ScheduleState {
 
   // Actions - Data Management
   exportData: () => string;
+  /** Tüm veriyi doğrulanmış bir yedekle değiştirir. */
+  restoreBackup: (data: StorageData) => void;
   clearAllData: () => void;
 }
 
@@ -566,6 +569,13 @@ export const useScheduleStore = create<ScheduleState>((set, get) => ({
   exportData: () => {
     const repo = getRepository();
     return repo.exportAllData();
+  },
+
+  restoreBackup: (data: StorageData) => {
+    const repo = getRepository();
+    repo.importData(data);
+    repo.initializeDefaults();
+    get().loadAllData();
   },
 
   clearAllData: () => {

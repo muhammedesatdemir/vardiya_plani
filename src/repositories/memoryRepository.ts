@@ -193,6 +193,14 @@ export class MemoryRepository implements IScheduleRepository {
     return JSON.stringify(data, null, 2);
   }
 
+  importData(data: StorageData): void {
+    this.shiftTypes = data.shiftTypes;
+    this.templates = data.templates;
+    this.plannedDays = { ...data.plannedDays };
+    this.settings = { ...data.settings };
+    this.positions = data.positions ?? [];
+  }
+
   clearAllData(): void {
     this.shiftTypes = [];
     this.templates = [];

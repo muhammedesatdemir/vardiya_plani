@@ -646,6 +646,12 @@ Katmanlı, tek yönlü veri akışı:
    ve güne özel fazla mesai/eksik saat dakikaları, vardiya tipinde değil,
    `PlannedDay`'in kendisinde tutulur.
 
+### Yedekleme ve geri yükleme
+
+Ayarlar → Veri bölümünden tüm veri tek bir JSON dosyasına yedeklenir
+(klasöre kaydetme veya paylaşma) ve aynı ekrandan geri yüklenir. İçe
+aktarılan dosya önce doğrulanır (`src/utils/backup.ts`).
+
 ### CSV dışa aktarma
 
 1. Ayarlar → Verileri Dışa Aktar.

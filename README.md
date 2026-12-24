@@ -324,6 +324,11 @@ filename uses the local date (not UTC) so that "today" matches the user's
 timezone.
 
 
+### Backup and restore
+**Settings → Data** saves everything to a single JSON file (to a folder or via
+share) and restores it from the same screen. Imported files are validated first
+(`src/utils/backup.ts`).
+
 ### v1.1 (1.3.0) additions
 - **Overtime pay** (`src/utils/overtimePay.ts`, `app/overtime-settings.tsx`):
   per-day rate (150% / 200% / custom), pay-equivalent hours, full-day public

@@ -22,11 +22,12 @@ import { useScheduleStore } from '../../src/stores';
 import { useTheme } from '../../src/context';
 import { PressableScale } from '../../src/components/ui';
 import { MAX_FONT_SCALE } from '../../src/constants/typography';
-import { File as ExpoFile, Paths } from 'expo-file-system';
+import { Directory, File as ExpoFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import Constants from 'expo-constants';
 import { buildScheduleCsv, buildExportFileName } from '../../src/utils/csvExport';
 import { deleteExportFiles } from '../../src/utils/exportFiles';
+import { buildBackupFileName, parseBackup } from '../../src/utils/backup';
 import { getDefaultOvertimeRate, resolveOvertimeRate } from '../../src/utils/overtimePay';
 import {
   getDefaultPositionAt,
@@ -53,6 +54,8 @@ export default function SettingsScreen() {
   const positions = useScheduleStore((state) => state.positions);
   const updateSettings = useScheduleStore((state) => state.updateSettings);
   const clearAllData = useScheduleStore((state) => state.clearAllData);
+  const exportData = useScheduleStore((state) => state.exportData);
+  const restoreBackup = useScheduleStore((state) => state.restoreBackup);
 
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -140,6 +143,92 @@ export default function SettingsScreen() {
     deleteExportFiles();
     setExportFilePath(null);
     setActiveModal(null);
+  };
+
+  const shareBackup = async () => {
+    try {
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('Hata', 'Paylaşım bu cihazda desteklenmiyor.');
+        return;
+      }
+      // Alıcı uygulama dosyayı sonradan okuyabileceği için hemen silinmez;
+      // bir sonraki dışa aktarmada ve "Tüm Verileri Sil"de temizlenir.
+      deleteExportFiles();
+      const file = new ExpoFile(Paths.cache, buildBackupFileName(new Date()));
+      file.write(exportData());
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Yedeği paylaş',
+        UTI: 'public.json',
+      });
+    } catch (error) {
+      if (__DEV__) {
+        console.error('Backup share failed:', error);
+      }
+      Alert.alert('Hata', 'Yedek paylaşılamadı.');
+    }
+  };
+
+  // Her telefonun paylaşım menüsünde "cihaza kaydet" bulunmadığı için ayrı yol.
+  const saveBackupToFolder = async () => {
+    try {
+      const folder = await Directory.pickDirectoryAsync();
+      const fileName = buildBackupFileName(new Date());
+      folder.createFile(fileName, 'application/json').write(exportData());
+      Alert.alert('Yedek kaydedildi', fileName);
+    } catch (error) {
+      if (error instanceof Error && /cancel/i.test(error.message)) return;
+      if (__DEV__) {
+        console.error('Backup save failed:', error);
+      }
+      Alert.alert('Hata', 'Yedek bu klasöre kaydedilemedi. Başka bir klasör deneyin.');
+    }
+  };
+
+  const handleBackup = () => {
+    Alert.alert('Yedek al', 'Yedek dosyası maaş dahil tüm verilerinizi içerir.', [
+      { text: 'Vazgeç', style: 'cancel' },
+      { text: 'Paylaş', onPress: () => void shareBackup() },
+      { text: 'Klasöre kaydet', onPress: () => void saveBackupToFolder() },
+    ]);
+  };
+
+  const handleRestore = async () => {
+    try {
+      // Bazı uygulamalar .json dosyasını farklı türle kaydettiği için tür
+      // filtresi yok; içerik aşağıda doğrulanır.
+      const picked = await ExpoFile.pickFileAsync();
+      const file = Array.isArray(picked) ? picked[0] : picked;
+      if (!file) return;
+      const result = parseBackup(await file.text());
+      if (!result.ok) {
+        Alert.alert('Geri yüklenemedi', result.error);
+        return;
+      }
+      const dayCount = Object.keys(result.data.plannedDays).length;
+      Alert.alert(
+        'Yedek geri yüklensin mi?',
+        `Yedekte ${dayCount} planlı gün var. Şu anki tüm verileriniz bununla değiştirilecek.`,
+        [
+          { text: 'Vazgeç', style: 'cancel' },
+          {
+            text: 'Geri yükle',
+            style: 'destructive',
+            onPress: () => {
+              restoreBackup(result.data);
+              Alert.alert('Tamamlandı', 'Veriler yedekten geri yüklendi.');
+            },
+          },
+        ],
+      );
+    } catch (error) {
+      // Seçiciyi kapatmak da hata olarak döner; bu durumda sessiz kalınır.
+      if (error instanceof Error && /cancel/i.test(error.message)) return;
+      if (__DEV__) {
+        console.error('Restore failed:', error);
+      }
+      Alert.alert('Hata', 'Dosya okunamadı.');
+    }
   };
 
   const handleClearData = () => {
@@ -431,6 +520,52 @@ export default function SettingsScreen() {
                 <Text style={[styles.rowLabel, styles.rowTextBlock, { color: colors.text }]}>
                   {isExporting ? 'Hazırlanıyor...' : 'Verileri Dışa Aktar'}
                 </Text>
+              </View>
+              <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
+                <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
+              </View>
+            </PressableScale>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <PressableScale
+              style={[styles.row, styles.navigationRow]}
+              onPress={handleBackup}
+              pressedScale={0.995}
+              pressedOpacity={0.85}
+              rippleColor="rgba(59, 130, 246, 0.10)"
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconContainer, { backgroundColor: '#3B82F620' }]}>
+                  <Text style={styles.emojiIcon}>💾</Text>
+                </View>
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>Yedek Al</Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Maaş dahil tüm veriler tek dosyada</Text>
+                </View>
+              </View>
+              <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
+                <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
+              </View>
+            </PressableScale>
+
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+
+            <PressableScale
+              style={[styles.row, styles.navigationRow]}
+              onPress={() => void handleRestore()}
+              pressedScale={0.995}
+              pressedOpacity={0.85}
+              rippleColor="rgba(59, 130, 246, 0.10)"
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconContainer, { backgroundColor: '#3B82F620' }]}>
+                  <Text style={styles.emojiIcon}>📂</Text>
+                </View>
+                <View style={styles.rowTextBlock}>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>Yedekten Geri Yükle</Text>
+                  <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>Daha önce alınan yedek dosyasını seç</Text>
+                </View>
               </View>
               <View style={[styles.arrowContainer, { backgroundColor: colors.surfaceSecondary }]}>
                 <Text style={[styles.arrow, { color: colors.textMuted }]}>›</Text>
