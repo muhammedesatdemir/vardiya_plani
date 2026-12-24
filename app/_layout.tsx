@@ -25,7 +25,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { Alert, AppState, View } from 'react-native';
+import { Alert, AppState, View, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../src/context';
@@ -46,6 +46,9 @@ preventAutoHide();
 
 function NavigationContent() {
   const { colors, isDark } = useTheme();
+  // Başlık çubuğu tek satırdır; çok büyük yazı ayarında "Vardiy…" diye kesilmesin.
+  const { fontScale } = useWindowDimensions();
+  const headerTitleSize = fontScale > 1.15 ? Math.floor((20 * 1.15) / fontScale) : undefined;
   const shellLaidOutRef = useRef(false);
   const plannedDays = useScheduleStore((state) => state.plannedDays);
   const shiftTypes = useScheduleStore((state) => state.shiftTypes);
@@ -103,6 +106,7 @@ function NavigationContent() {
           headerTintColor: '#fff',
           headerTitleStyle: {
             fontWeight: 'bold',
+            fontSize: headerTitleSize,
           },
           headerTitleAlign: 'center',
           // iOS: hide the previous route's title next to the back chevron

@@ -13,7 +13,7 @@ import { MAX_FONT_SCALE } from '../../src/constants/typography';
 function TabIcon({ name, focused }: { name: string; focused: boolean }) {
   const iconMap: Record<string, string> = {
     home: '🏠',
-    calendar: '📅',
+    calendar: '🗓️',
     settings: '⚙️',
   };
 

@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../../src/stores';
 import { useTheme } from '../../src/context';
 import { PressableScale } from '../../src/components/ui';
+import { MAX_FONT_SCALE } from '../../src/constants/typography';
 import { File as ExpoFile, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import Constants from 'expo-constants';
@@ -192,6 +193,7 @@ export default function SettingsScreen() {
                   rippleColor="rgba(59,130,246,0.10)"
                 >
                   <Text
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     style={[
                       styles.segmentText,
                       { color: settings.theme === 'light' ? colors.text : colors.textMuted },
@@ -215,6 +217,7 @@ export default function SettingsScreen() {
                   rippleColor="rgba(59,130,246,0.10)"
                 >
                   <Text
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     style={[
                       styles.segmentText,
                       { color: settings.theme === 'dark' ? colors.text : colors.textMuted },
@@ -250,7 +253,7 @@ export default function SettingsScreen() {
                     <View style={[styles.templateLine, { backgroundColor: '#8B5CF6' }]} />
                   </View>
                 </View>
-                <View>
+                <View style={styles.rowTextBlock}>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Aktif Şablon</Text>
                   <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
                     {activeTemplate ? getTemplateDisplayName(activeTemplate) : 'Seçilmedi'}
@@ -306,7 +309,7 @@ export default function SettingsScreen() {
                     <View style={[styles.clockCenter, { backgroundColor: '#3B82F6' }]} />
                   </View>
                 </View>
-                <View>
+                <View style={styles.rowTextBlock}>
                   <Text style={[styles.rowLabel, { color: colors.text }]}>Vardiya Saatleri</Text>
                   <Text style={[styles.rowSubtext, { color: colors.textMuted }]}>
                     Tüm vardiyaların saatlerini özelleştir
@@ -425,7 +428,7 @@ export default function SettingsScreen() {
                     <View style={[styles.exportBase, { backgroundColor: '#10B981' }]} />
                   </View>
                 </View>
-                <Text style={[styles.rowLabel, { color: colors.text }]}>
+                <Text style={[styles.rowLabel, styles.rowTextBlock, { color: colors.text }]}>
                   {isExporting ? 'Hazırlanıyor...' : 'Verileri Dışa Aktar'}
                 </Text>
               </View>
@@ -450,7 +453,7 @@ export default function SettingsScreen() {
                     <View style={[styles.trashBody, { borderColor: '#EF4444' }]} />
                   </View>
                 </View>
-                <Text style={[styles.rowLabel, styles.dangerText]}>Tüm Verileri Sil</Text>
+                <Text style={[styles.rowLabel, styles.rowTextBlock, styles.dangerText]}>Tüm Verileri Sil</Text>
               </View>
             </PressableScale>
           </View>
@@ -651,6 +654,8 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   rowLeft: {
+    flex: 1,
+    marginRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -664,7 +669,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rowTextBlock: {
-    flexShrink: 1,
+    flex: 1,
   },
   emojiIcon: {
     fontSize: 17,

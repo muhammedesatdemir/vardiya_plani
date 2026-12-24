@@ -119,7 +119,6 @@ export default function DayEditScreen() {
   // Parse date for display
   const dateObj = date ? parseISODate(date) : new Date();
   const formattedDate = date ? formatDateTR(dateObj) : '';
-  const dayName = new Intl.DateTimeFormat('tr-TR', { weekday: 'long' }).format(dateObj);
   const holidayName = date ? getHolidayName(date) : null;
 
   // Get existing shift type for summary
@@ -275,9 +274,6 @@ export default function DayEditScreen() {
           <View style={styles.summaryMain}>
             <Text style={[styles.summaryDate, { color: colors.text }]}>
               {formattedDate}
-            </Text>
-            <Text style={[styles.summaryDay, { color: colors.textSecondary }]}>
-              {dayName}
             </Text>
             {holidayName && (
               <Text style={styles.summaryHoliday}>
@@ -763,11 +759,6 @@ const styles = StyleSheet.create({
       ios: { fontFamily: 'System' },
       android: { fontFamily: 'sans-serif-medium' },
     }),
-  },
-  summaryDay: {
-    fontSize: 14,
-    fontWeight: '500',
-    textTransform: 'capitalize',
   },
   summaryHoliday: {
     marginTop: 4,

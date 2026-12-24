@@ -6,12 +6,18 @@
  * Weekday headers and day cells share the same width system.
  */
 
+import { useState } from 'react';
 import { View, Text, StyleSheet, Platform, ScrollView, useWindowDimensions } from 'react-native';
 import { useTheme } from '../../context';
 import { DayCell } from './DayCell';
 import type { PlannedDay, ShiftType } from '../../types';
 
 import { DENSE_MAX_FONT_SCALE } from '../../constants/typography';
+/** Bunun altında hücre içeriği okunmaz; ay sığmazsa ızgara kaydırılır. */
+const MIN_CELL_HEIGHT = 38;
+/** Bunun altında boşluklar ve yazılar sıkılaştırılır. */
+const COMPACT_CELL_HEIGHT = 52;
+
 interface CalendarDayData {
   day: number | null;
   dateStr: string | null;
@@ -32,7 +38,10 @@ const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 export function CalendarGrid({ days, selectedDate, onDayPress }: CalendarGridProps) {
   const { colors } = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  // Ölçülen hücre yüksekliğine bağlanırsa ölçüm kendini besleyip titrer;
+  // bu yüzden başlık boşluğu yalnızca ekran yüksekliğine göre seçilir.
+  const shortScreen = screenHeight < 700;
 
   // Calculate cell size based on screen width
   // Grid padding: 12px each side = 24px total
@@ -40,17 +49,31 @@ export function CalendarGrid({ days, selectedDate, onDayPress }: CalendarGridPro
   const availableWidth = screenWidth - gridPadding;
   const cellSize = Math.floor(availableWidth / 7);
 
-  // Küçük / yakınlaştırılmış ekranlarda 6 satırlık ay sığmazsa ızgara
-  // kaydırılır; alttaki "Ay Oluştur" çubuğunun arkasına girmez. Sığan
-  // ekranda kaydırma olmaz, görünüm aynıdır.
+  // Ayın tüm haftaları ekranda görünsün diye hücre yüksekliği kalan alana göre kısalır.
+  const [areaHeight, setAreaHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const rows = Math.max(1, Math.ceil(days.length / 7));
+  const idealHeight = cellSize * 1.15;
+  // ayraç (1) + ızgara üst/alt boşluğu (12)
+  const fitHeight = Math.floor((areaHeight - headerHeight - 13) / rows);
+  const cellHeight = areaHeight && headerHeight
+    ? Math.max(MIN_CELL_HEIGHT, Math.min(idealHeight, fitHeight))
+    : idealHeight;
+  const compact = cellHeight < COMPACT_CELL_HEIGHT;
+
+  // En küçük hücreyle bile sığmayan ekranlarda ızgara kaydırılır; alttaki
+  // "Ay Oluştur" çubuğunun arkasına girmez.
   return (
     <ScrollView
       style={styles.container}
-      showsVerticalScrollIndicator={false}
       bounces={false}
+      onLayout={(event) => setAreaHeight(event.nativeEvent.layout.height)}
     >
       {/* Weekday Headers - Perfectly aligned with grid */}
-      <View style={[styles.weekdayRow, { paddingHorizontal: gridPadding / 2 }]}>
+      <View
+        style={[styles.weekdayRow, { paddingHorizontal: gridPadding / 2 }, shortScreen && styles.weekdayRowCompact]}
+        onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}
+      >
         {WEEKDAYS.map((day, index) => {
           const isWeekend = index >= 5;
           return (
@@ -88,6 +111,8 @@ export function CalendarGrid({ days, selectedDate, onDayPress }: CalendarGridPro
               isSelected={item.dateStr === selectedDate}
               isHoliday={item.isHoliday}
               cellSize={cellSize}
+              cellHeight={cellHeight}
+              compact={compact}
               onPress={() => item.dateStr && onDayPress(item.dateStr)}
             />
           );
@@ -104,6 +129,9 @@ const styles = StyleSheet.create({
   weekdayRow: {
     flexDirection: 'row',
     paddingVertical: 12,
+  },
+  weekdayRowCompact: {
+    paddingVertical: 6,
   },
   weekdayCell: {
     alignItems: 'center',

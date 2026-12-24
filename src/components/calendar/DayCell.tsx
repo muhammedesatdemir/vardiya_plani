@@ -23,6 +23,8 @@ interface DayCellProps {
   isSelected?: boolean;
   isHoliday?: boolean;
   cellSize: number;
+  cellHeight: number;
+  compact: boolean;
   onPress: () => void;
 }
 
@@ -102,6 +104,8 @@ export function DayCell({
   isSelected,
   isHoliday,
   cellSize,
+  cellHeight,
+  compact,
   onPress,
 }: DayCellProps) {
   const { colors, isDark } = useTheme();
@@ -109,10 +113,10 @@ export function DayCell({
   // Empty cell (days from prev/next month) - same structure for layout consistency
   if (day === null) {
     return (
-      <View style={[styles.cellWrapper, { width: cellSize, height: cellSize * 1.15 }]}>
-        <View style={[styles.cell, styles.emptyCell, { backgroundColor: colors.background }]}>
+      <View style={[styles.cellWrapper, compact && styles.cellWrapperCompact, { width: cellSize, height: cellHeight }]}>
+        <View style={[styles.cell, compact && styles.cellCompact, styles.emptyCell, { backgroundColor: colors.background }]}>
           {/* Keep same internal structure for consistent layout */}
-          <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[styles.dayNumber, { opacity: 0 }]}> </Text>
+          <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE} style={[styles.dayNumber, compact && styles.dayNumberCompact, { opacity: 0 }]}> </Text>
           <View style={styles.emptyShiftPlaceholder}>
             <View style={{ width: 12, height: 2 }} />
           </View>
@@ -129,13 +133,14 @@ export function DayCell({
   const shiftColors = getShiftColors(shiftType, isDark);
 
   return (
-    <View style={[styles.cellWrapper, { width: cellSize, height: cellSize * 1.15 }]}>
+    <View style={[styles.cellWrapper, compact && styles.cellWrapperCompact, { width: cellSize, height: cellHeight }]}>
       {/* Today glow effect - behind the cell */}
       {isToday && <View style={styles.todayGlow} />}
 
       <Pressable
         style={({ pressed }) => [
           styles.cell,
+          compact && styles.cellCompact,
           { backgroundColor: hasShift ? shiftColors.bg : colors.surface },
           isToday && styles.todayCell,
           isSelected && !isToday && styles.selectedCell,
@@ -179,6 +184,7 @@ export function DayCell({
         <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE}
           style={[
             styles.dayNumber,
+            compact && styles.dayNumberCompact,
             isToday && styles.todayNumber,
             !hasShift && styles.emptyDayNumber,
             // Color comes last so a filled (saturated) cell always keeps its
@@ -203,9 +209,9 @@ export function DayCell({
 
         {/* Shift Label */}
         {hasShift ? (
-          <View style={[styles.shiftLabel, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
+          <View style={[styles.shiftLabel, compact && styles.shiftLabelCompact, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
             <Text maxFontSizeMultiplier={DENSE_MAX_FONT_SCALE}
-              style={[styles.shiftText, { color: shiftColors.text }]}
+              style={[styles.shiftText, compact && styles.shiftTextCompact, { color: shiftColors.text }]}
               numberOfLines={1}
             >
               {shiftType!.shortName}
@@ -225,6 +231,23 @@ const styles = StyleSheet.create({
   cellWrapper: {
     padding: 3,
     position: 'relative',
+  },
+  cellWrapperCompact: {
+    padding: 2,
+  },
+  cellCompact: {
+    paddingVertical: 0,
+    borderRadius: 9,
+  },
+  dayNumberCompact: {
+    fontSize: 12,
+    marginBottom: 0,
+  },
+  shiftLabelCompact: {
+    paddingVertical: 0,
+  },
+  shiftTextCompact: {
+    fontSize: 10,
   },
   cell: {
     flex: 1,
@@ -340,11 +363,11 @@ const styles = StyleSheet.create({
 
   // Shift Label - compact to prevent overflow
   shiftLabel: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 3,
     paddingVertical: 3,
     borderRadius: 4,
     minWidth: 28,
-    maxWidth: '90%',
+    maxWidth: '100%',
     alignItems: 'center',
   },
   shiftText: {

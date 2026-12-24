@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useScheduleStore } from '../src/stores';
 import { useTheme } from '../src/context';
 import { PressableScale, TimeInput } from '../src/components/ui';
+import { MAX_FONT_SCALE } from '../src/constants/typography';
 import { DEFAULT_SHIFT_TYPES } from '../src/constants/shifts';
 import { formatHM, isFullDayShift, isOvernightFromHM, parseHM } from '../src/utils/shiftTime';
 import type { ShiftType } from '../src/types';
@@ -173,11 +174,11 @@ function ShiftTimeCard({ shift, colors, isDark, onPress }: ShiftTimeCardProps) {
         </View>
 
         <View style={styles.timeRow}>
-          <Text style={[styles.timeText, { color: colors.text }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.timeText, { color: colors.text }]}>
             {shift.startTime ?? '--:--'}
           </Text>
           <View style={[styles.timeDash, { backgroundColor: colors.border }]} />
-          <Text style={[styles.timeText, { color: colors.text }]}>
+          <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[styles.timeText, { color: colors.text }]}>
             {shift.endTime ?? '--:--'}
           </Text>
         </View>

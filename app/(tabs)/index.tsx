@@ -209,7 +209,7 @@ export default function HomeScreen() {
   const quickActions = [
     {
       id: 'calendar',
-      icon: '📅',
+      icon: '🗓️',
       label: 'Takvim',
       subtitle: 'Aylık görünüm',
       onPress: () => router.push('/calendar'),
