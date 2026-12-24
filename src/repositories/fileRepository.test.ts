@@ -15,8 +15,9 @@
  * 4. Corrupt data recovery patterns
  */
 
-import { describe, test, expect, beforeEach } from 'vitest';
+import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { MemoryRepository } from './memoryRepository';
+import { FileRepository } from './fileRepository';
 import type { PlannedDay, ProgramTemplate, ShiftType, AppSettings } from '../types';
 import type { StorageData } from './types';
 import {
@@ -24,6 +25,30 @@ import {
   DEFAULT_TEMPLATES,
   DEFAULT_SETTINGS,
 } from '../constants/shifts';
+
+// Bellek içi dosya sistemi: gerçek API gibi move hedef varsa hata verir.
+const disk = vi.hoisted(() => new Map<string, string>());
+
+vi.mock('expo-file-system', () => {
+  class File {
+    name: string;
+    constructor(_directory: unknown, name: string) { this.name = name; }
+    get exists() { return disk.has(this.name); }
+    textSync() { return disk.get(this.name)!; }
+    write(content: string) { disk.set(this.name, content); }
+    delete() { disk.delete(this.name); }
+    move(target: File) {
+      if (disk.has(target.name)) throw new Error('destination exists');
+      disk.set(target.name, disk.get(this.name)!);
+      disk.delete(this.name);
+      this.name = target.name;
+    }
+  }
+  const document = { list: () => [...disk.keys()].map((name) => new File(null, name)) };
+  return { File, Paths: { document } };
+});
+
+vi.stubGlobal('__DEV__', false);
 
 // ============================================
 // HELPERS
@@ -378,6 +403,74 @@ describe('Corrupt Data Recovery', () => {
     const json = '{}';
     const parsed: Record<string, PlannedDay> = JSON.parse(json);
     expect(Object.keys(parsed)).toHaveLength(0);
+  });
+});
+
+// ============================================
+// FILE SAFETY TESTS
+// ============================================
+
+describe('FileRepository dosya güvenliği', () => {
+  const MAIN = 'vardiya-plani-data.json';
+  const TMP = `${MAIN}.tmp`;
+  const BAK = `${MAIN}.bak`;
+
+  function open(): FileRepository {
+    const repo = new FileRepository();
+    repo.load();
+    repo.initializeDefaults();
+    return repo;
+  }
+
+  function writeTwice(): void {
+    const repo = open();
+    repo.setPlannedDay(makePlannedDay({ date: '2026-04-01' }));
+    repo.setPlannedDay(makePlannedDay({ date: '2026-04-02' }));
+  }
+
+  beforeEach(() => disk.clear());
+
+  test('her kayıtta önceki sürüm yedekte kalır, geçici dosya kalmaz', () => {
+    writeTwice();
+    expect(Object.keys(JSON.parse(disk.get(MAIN)!).plannedDays)).toHaveLength(2);
+    expect(Object.keys(JSON.parse(disk.get(BAK)!).plannedDays)).toHaveLength(1);
+    expect(disk.has(TMP)).toBe(false);
+  });
+
+  test('bozuk dosyada yedekten yükler ve bozuk dosyayı saklar', () => {
+    writeTwice();
+    disk.set(MAIN, '{"plannedDays":');
+    const repo = open();
+    expect(repo.getPlannedDay('2026-04-01')).not.toBeNull();
+    expect(repo.consumeLoadIssue()).toBe('restored-from-backup');
+    expect(repo.consumeLoadIssue()).toBeNull();
+    expect([...disk.values()]).toContain('{"plannedDays":');
+    expect(open().getPlannedDay('2026-04-01')).not.toBeNull();
+  });
+
+  test('yer değiştirme yarıda kalırsa geçici dosyadaki yeni veri kullanılır', () => {
+    writeTwice();
+    disk.set(TMP, disk.get(MAIN)!);
+    disk.delete(MAIN);
+    const repo = open();
+    expect(repo.getPlannedDay('2026-04-02')).not.toBeNull();
+    expect(repo.consumeLoadIssue()).toBeNull();
+    expect(disk.has(MAIN)).toBe(true);
+  });
+
+  test('hiçbir kopya okunamazsa dosyanın üstüne yazmaz', () => {
+    disk.set(MAIN, 'bozuk');
+    const repo = open();
+    repo.setSettings({ theme: 'dark' });
+    expect(repo.consumeLoadIssue()).toBe('unreadable');
+    expect([...disk.values()]).toContain('bozuk');
+  });
+
+  test('tüm verileri silmek yedek ve bozuk kopyaları da kaldırır', () => {
+    disk.set(`${MAIN}.corrupt-1`, 'bozuk');
+    writeTwice();
+    open().clearAllData();
+    expect([...disk.keys()]).toEqual([MAIN]);
   });
 });
 

@@ -25,11 +25,12 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { AppState, View } from 'react-native';
+import { Alert, AppState, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '../src/context';
 import { useScheduleStore } from '../src/stores';
+import { getFileRepository } from '../src/repositories/fileRepository';
 import { mark as startupMark } from '../src/utils/startupTimer';
 import {
   preventAutoHide,
@@ -189,6 +190,17 @@ function NavigationContent() {
 
 export default function RootLayout() {
   useEffect(() => startSplashWatchdog(4000), []);
+
+  useEffect(() => {
+    const issue = getFileRepository().consumeLoadIssue();
+    if (!issue) return;
+    Alert.alert(
+      'Kayıtlı veri okunamadı',
+      issue === 'restored-from-backup'
+        ? 'Bir önceki kayıt geri yüklendi. Son yaptığınız değişikliği kontrol edin.'
+        : 'Uygulama varsayılan ayarlarla açıldı. Okunamayan dosya cihazda saklanıyor.',
+    );
+  }, []);
 
   return (
     <ThemeProvider>

@@ -35,9 +35,31 @@ import { getDaysInRange, getDaysInMonthRange } from '../utils/date';
 // ============================================
 
 const STORAGE_FILE = 'vardiya-plani-data.json';
+/** Yazım sırasında kullanılan geçici dosya. */
+const TEMP_FILE = `${STORAGE_FILE}.tmp`;
+/** Bir önceki başarılı kayıt. */
+const BACKUP_FILE = `${STORAGE_FILE}.bak`;
 
-function getStorageFile(): ExpoFile {
-  return new ExpoFile(Paths.document, STORAGE_FILE);
+// File.move nesnenin yolunu değiştirdiği için her kullanımda yeni nesne alınır.
+function storageFile(name: string = STORAGE_FILE): ExpoFile {
+  return new ExpoFile(Paths.document, name);
+}
+
+function deleteIfExists(name: string): void {
+  const file = storageFile(name);
+  if (file.exists) file.delete();
+}
+
+/** Açılışta veri dosyasıyla ilgili kullanıcıya bildirilmesi gereken durum. */
+export type LoadIssue = 'restored-from-backup' | 'unreadable';
+
+function parseStored(name: string): unknown | null {
+  try {
+    const value: unknown = JSON.parse(storageFile(name).textSync());
+    return value && typeof value === 'object' ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 // ============================================
@@ -52,6 +74,7 @@ export class FileRepository implements IScheduleRepository {
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private positions: Position[] = [];
   private isLoaded = false;
+  private loadIssue: LoadIssue | null = null;
 
   // ============================================
   // LOAD — sync read from file on first access
@@ -67,34 +90,54 @@ export class FileRepository implements IScheduleRepository {
     this.isLoaded = true;
 
     try {
-      const file = getStorageFile();
+      // Sıra önemli: asıl dosya, yarıda kalmış yazımın yeni kopyası, eski kayıt.
+      const names = [STORAGE_FILE, TEMP_FILE, BACKUP_FILE];
+      const existing = names.filter((name) => storageFile(name).exists);
+      if (existing.length === 0) return;
 
-      if (!file.exists) {
+      for (const name of existing) {
+        const raw = parseStored(name);
+        if (!raw) continue;
+
+        // Şema geçişleri (sürüm 1 → 3, eski renkler, eski ayar alanları)
+        // saf fonksiyonda yapılır — bkz. migrations.ts ve testleri.
+        const { data, changed } = migrateStorageData(raw);
+        this.shiftTypes = data.shiftTypes;
+        this.templates = data.templates;
+        this.plannedDays = data.plannedDays;
+        this.settings = data.settings;
+        this.positions = data.positions ?? [];
+        if (name !== STORAGE_FILE) {
+          if (name === BACKUP_FILE) this.loadIssue = 'restored-from-backup';
+          this.quarantine();
+          this.save();
+        } else if (changed) {
+          this.save();
+        }
         return;
       }
 
-      const raw = file.textSync();
-
-      if (!raw || raw.length === 0) {
-        return;
-      }
-
-      // Şema geçişleri (sürüm 1 → 3, eski renkler, eski ayar alanları)
-      // saf fonksiyonda yapılır — bkz. migrations.ts ve testleri.
-      const { data, changed } = migrateStorageData(JSON.parse(raw));
-      this.shiftTypes = data.shiftTypes;
-      this.templates = data.templates;
-      this.plannedDays = data.plannedDays;
-      this.settings = data.settings;
-      this.positions = data.positions ?? [];
-      if (changed) {
-        this.save();
-      }
+      this.loadIssue = 'unreadable';
+      this.quarantine();
     } catch (error) {
       if (__DEV__) {
         console.error('[Persist] Load failed, using defaults:', error);
       }
     }
+  }
+
+  /** Okunamayan asıl dosyayı silmek yerine ayrı adla saklar. */
+  private quarantine(): void {
+    const file = storageFile();
+    if (!file.exists || parseStored(STORAGE_FILE)) return;
+    file.move(storageFile(`${STORAGE_FILE}.corrupt-${Date.now()}`));
+  }
+
+  /** Açılış sorununu bir kez döndürür. */
+  consumeLoadIssue(): LoadIssue | null {
+    const issue = this.loadIssue;
+    this.loadIssue = null;
+    return issue;
   }
 
   // ============================================
@@ -103,7 +146,6 @@ export class FileRepository implements IScheduleRepository {
 
   private save(): void {
     try {
-      const file = getStorageFile();
       const data: StorageData = {
         shiftTypes: this.shiftTypes,
         templates: this.templates,
@@ -114,7 +156,15 @@ export class FileRepository implements IScheduleRepository {
       };
 
       const json = JSON.stringify(data);
-      file.write(json);
+      storageFile(TEMP_FILE).write(json);
+      // Yalnızca sağlam bir asıl dosya yedeğin yerine geçer.
+      if (parseStored(STORAGE_FILE)) {
+        deleteIfExists(BACKUP_FILE);
+        storageFile().move(storageFile(BACKUP_FILE));
+      } else {
+        deleteIfExists(STORAGE_FILE);
+      }
+      storageFile(TEMP_FILE).move(storageFile());
     } catch (error) {
       if (__DEV__) {
         console.error('[Persist] Save failed:', error);
@@ -310,6 +360,17 @@ export class FileRepository implements IScheduleRepository {
     this.settings = { ...DEFAULT_SETTINGS };
     this.positions = [];
     this.save();
+    // "Tüm verileri sil" sonrası eski verinin kopyası kalmamalı.
+    try {
+      deleteIfExists(BACKUP_FILE);
+      for (const entry of Paths.document.list()) {
+        if (entry.name.startsWith(`${STORAGE_FILE}.corrupt-`)) entry.delete();
+      }
+    } catch (error) {
+      if (__DEV__) {
+        console.error('[Persist] Backup cleanup failed:', error);
+      }
+    }
   }
 
   initializeDefaults(): void {

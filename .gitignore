@@ -46,3 +46,5 @@ yarn-error.*
 aso/
 v1_1.md
 v1.1.txt
+# yerel modül derleme çıktıları
+modules/*/android/build/

@@ -15,6 +15,7 @@ import {
   TextInput,
   Platform,
   KeyboardAvoidingView,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -205,8 +206,19 @@ export default function DayEditScreen() {
   };
 
   const handleClear = () => {
-    deleteDay(date);
-    router.back();
+    const clear = () => {
+      deleteDay(date);
+      router.back();
+    };
+    const message = 'Bu günün vardiyası, notu ve mesai kayıtları silinecek.';
+    if (Platform.OS === 'web') {
+      if (window.confirm(message)) clear();
+      return;
+    }
+    Alert.alert('Günü temizle?', message, [
+      { text: 'Vazgeç', style: 'cancel' },
+      { text: 'Sil', style: 'destructive', onPress: clear },
+    ]);
   };
 
   const handleShiftSelect = (code: string) => {

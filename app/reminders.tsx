@@ -23,7 +23,10 @@ import {
   scheduleReminderTest,
   subscribeReminderSyncStatus,
   type ReminderSyncStatus,
+  REMINDER_CHANNEL_DEFAULT,
+  REMINDER_CHANNEL_PROMINENT,
 } from '../src/services/notificationSync';
+import { canScheduleExactAlarms, openExactAlarmSettings } from '../modules/exact-alarm';
 import { toISODateString } from '../src/utils/date';
 
 const PRESET_MINUTES = [30, 45, 60, 90, 120];
@@ -42,6 +45,8 @@ export default function RemindersScreen() {
   const updateSettings = useScheduleStore((state) => state.updateSettings);
   const reminderSettings = settings.reminderSettings;
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
+  const [exactAllowed, setExactAllowed] = useState(canScheduleExactAlarms);
+  const [channelBlocked, setChannelBlocked] = useState(false);
   const [syncStatus, setSyncStatus] = useState<ReminderSyncStatus>(getReminderSyncStatus);
   const [feedback, setFeedback] = useState<InlineFeedback | null>(null);
   const [customSelected, setCustomSelected] = useState(
@@ -63,7 +68,10 @@ export default function RemindersScreen() {
       try {
         const Notifications = await import('expo-notifications');
         const permission = await Notifications.getPermissionsAsync();
-        if (active) setPermissionGranted(permission.granted);
+        if (active) {
+          setPermissionGranted(permission.granted);
+          setExactAllowed(canScheduleExactAlarms());
+        }
       } catch (error) {
         console.error('[Reminders] Permission check failed:', error);
       }
@@ -79,6 +87,36 @@ export default function RemindersScreen() {
       unsubscribeSync();
     };
   }, []);
+
+  // Kullanıcı kanalı telefon ayarlarından kapatmış olabilir; ayarlardan
+  // dönüşte ve eşitleme bittiğinde yeniden bakılır.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let active = true;
+    const checkChannel = async () => {
+      try {
+        const Notifications = await import('expo-notifications');
+        const channel = await Notifications.getNotificationChannelAsync(
+          reminderSettings.soundMode === 'prominent'
+            ? REMINDER_CHANNEL_PROMINENT
+            : REMINDER_CHANNEL_DEFAULT,
+        );
+        if (active) {
+          setChannelBlocked(channel?.importance === Notifications.AndroidImportance.NONE);
+        }
+      } catch (error) {
+        console.error('[Reminders] Channel check failed:', error);
+      }
+    };
+    void checkChannel();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkChannel();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [reminderSettings.soundMode, syncStatus.state]);
 
   useEffect(() => () => {
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
@@ -117,20 +155,12 @@ export default function RemindersScreen() {
     }
   };
 
-  const openExactAlarmSettings = async () => {
+  const handleOpenExactAlarmSettings = () => {
     try {
-      await Linking.sendIntent('android.settings.REQUEST_SCHEDULE_EXACT_ALARM');
+      openExactAlarmSettings();
     } catch (error) {
       console.error('[Reminders] Could not open alarm access settings:', error);
-      try {
-        await Linking.openSettings();
-      } catch (fallbackError) {
-        console.error('[Reminders] Could not open app settings fallback:', fallbackError);
-        showFeedback({
-          kind: 'error',
-          message: 'Ayarlar açılamadı. Alarmlar ve hatırlatıcılar iznini cihaz ayarlarından açın.',
-        });
-      }
+      void openSystemSettings();
     }
   };
 
@@ -289,8 +319,17 @@ export default function RemindersScreen() {
     [shiftTypes],
   );
   const overrideCount = Object.keys(reminderSettings.perShiftPreMinutes).length;
-  const statusLabel = getStatusLabel(reminderSettings.enabled, syncStatus);
-  const statusColor = getStatusColor(reminderSettings.enabled, syncStatus, colors);
+  // Eşitleme başarılı olsa da teslimatı engelleyen ya da geciktiren durumlar.
+  const problem = reminderSettings.enabled && syncStatus.state === 'active'
+    ? channelBlocked
+      ? { label: 'Bildirim kanalı kapalı', color: colors.danger }
+      : !exactAllowed
+        ? { label: 'Bildirimler gecikebilir', color: '#D97706' }
+        : null
+    : null;
+  const statusLabel = problem?.label ?? getStatusLabel(reminderSettings.enabled, syncStatus);
+  const statusColor = problem?.color
+    ?? getStatusColor(reminderSettings.enabled, syncStatus, colors);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -333,7 +372,7 @@ export default function RemindersScreen() {
           >
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
             <Text style={[styles.statusText, { color: statusColor }]}>
-              {formatStatus(statusLabel, syncStatus, reminderSettings.enabled)}
+              {problem ? statusLabel : formatStatus(statusLabel, syncStatus, reminderSettings.enabled)}
             </Text>
           </View>
 
@@ -378,23 +417,36 @@ export default function RemindersScreen() {
             </Pressable>
           )}
 
-          {reminderSettings.enabled && Platform.OS === 'android' && (
-            <View style={[styles.exactAlarmCard, { backgroundColor: colors.surfaceSecondary }]}>
+          {reminderSettings.enabled && channelBlocked && (
+            <Pressable
+              onPress={() => void openSystemSettings()}
+              style={[styles.permissionButton, { backgroundColor: colors.warning }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.permissionText, { color: colors.warningText }]}>
+                Seçili bildirim kanalı kapalı · Ayarlardan açın
+              </Text>
+            </Pressable>
+          )}
+
+          {reminderSettings.enabled && !exactAllowed && (
+            <View style={[styles.exactAlarmCard, { backgroundColor: colors.warning }]}>
               <View style={styles.exactAlarmText}>
-                <Text style={[styles.exactAlarmTitle, { color: colors.text }]}>
-                  Tam zamanlı teslimat
+                <Text style={[styles.exactAlarmTitle, { color: colors.warningText }]}>
+                  Tam zamanlı alarm izni kapalı
                 </Text>
-                <Text style={[styles.exactAlarmDescription, { color: colors.textMuted }]}>
-                  Gecikme riskini azaltmak için Android ayarlarından “Alarmlar ve hatırlatıcılar” erişimini açabilirsiniz.
+                <Text style={[styles.exactAlarmDescription, { color: colors.warningText }]}>
+                  Hatırlatıcılar 1 saate kadar gecikebilir. “Alarmlar ve hatırlatıcılar” iznini açın.
                 </Text>
               </View>
               <Pressable
-                onPress={() => void openExactAlarmSettings()}
-                style={[styles.exactAlarmButton, { backgroundColor: colors.primaryLight }]}
+                onPress={handleOpenExactAlarmSettings}
+                style={[styles.exactAlarmButton, { backgroundColor: colors.surface }]}
                 accessibilityRole="button"
+                accessibilityLabel="Tam zamanlı alarm iznini aç"
               >
                 <Text style={[styles.exactAlarmButtonText, { color: colors.primary }]}>
-                  Aç
+                  İzin ver
                 </Text>
               </Pressable>
             </View>
